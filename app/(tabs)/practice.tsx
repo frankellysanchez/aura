@@ -156,6 +156,43 @@ export default function PracticeScreen() {
         </LinearGradient>
       </View>
 
+      {filtered.length === 0 ? (
+        <View style={{ paddingHorizontal: 40, paddingVertical: 48, alignItems: 'center' }}>
+          <Text style={{ fontSize: 40, marginBottom: 16 }}>🔍</Text>
+          <Text
+            style={{
+              fontFamily: fontFamily.serifItalic,
+              fontSize: 20,
+              color: t.text,
+              textAlign: 'center',
+              marginBottom: 6,
+            }}
+          >
+            Nada por aquí
+          </Text>
+          <Text
+            style={{
+              fontFamily: fontFamily.sans,
+              fontSize: 13,
+              color: t.textMuted,
+              textAlign: 'center',
+              lineHeight: 20,
+            }}
+          >
+            Prueba con otra búsqueda o quita el filtro para ver todos los ejercicios.
+          </Text>
+          {(q || filter !== 'Todos') && (
+            <Pressable
+              onPress={() => { setQ(''); setFilter('Todos'); }}
+              style={{ marginTop: 20, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: t.primary }}
+            >
+              <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: '#fff' }}>
+                Limpiar filtros
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      ) : (
       <View style={{ paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {filtered.map((e, i) => (
           <Pressable
@@ -199,6 +236,7 @@ export default function PracticeScreen() {
           </Pressable>
         ))}
       </View>
+      )}
     </ScrollView>
   );
 }

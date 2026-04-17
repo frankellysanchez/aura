@@ -58,18 +58,30 @@ export default function ChatScreen() {
     scrollRef.current?.scrollToEnd({ animated: true });
   }, [messages, typing]);
 
-  function send() {
-    if (!input.trim()) return;
-    setMessages((m) => [...m, { from: 'user', text: input, time: '10:28' }]);
+  function sendText(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setMessages((m) => [...m, { from: 'user', text: trimmed, time }]);
     setInput('');
     setTyping(true);
     setTimeout(() => {
       setTyping(false);
-      setMessages((m) => [
-        ...m,
-        { from: 'aura', text: 'Te escucho. Cuéntame más.', time: '10:28' },
-      ]);
+      // Simple mock response selection so chips feel responsive
+      const mockResponse = trimmed.toLowerCase().includes('ejercicio')
+        ? 'Perfecto. Empecemos con una respiración 4-7-8 corta. Te va a acompañar.'
+        : trimmed.toLowerCase().includes('mejor')
+          ? 'Me alegra escucharlo. ¿Qué fue lo que más te ayudó hoy?'
+          : trimmed.toLowerCase().includes('ayuda')
+            ? 'Estoy aquí. Cuéntame qué está pasando — sin prisa.'
+            : 'Te escucho. Cuéntame más.';
+      setMessages((m) => [...m, { from: 'aura', text: mockResponse, time }]);
     }, 1400);
+  }
+
+  function send() {
+    sendText(input);
   }
 
   return (
@@ -266,6 +278,7 @@ export default function ChatScreen() {
         {CHIPS.map((c, i) => (
           <Pressable
             key={c}
+            onPress={() => sendText(c)}
             style={[
               styles.chip,
               {
