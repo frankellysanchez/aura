@@ -67,6 +67,8 @@ function ThemedShell() {
         <Stack.Screen name="journal/new" />
         <Stack.Screen name="exercise/[id]" />
         <Stack.Screen name="exercise/play" />
+        <Stack.Screen name="settings/index" />
+        <Stack.Screen name="settings/edit-profile" />
         <Stack.Screen name="(tabs)" />
       </Stack>
       <StatusBar style={dark ? 'light' : 'dark'} />
