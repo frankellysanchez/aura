@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 import { View } from 'react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 
 import { useFonts } from 'expo-font';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@expo-google-fonts/jetbrains-mono';
 
 import { ThemeProvider, useTheme } from '@/src/theme/ThemeContext';
+import { queryClient } from '@/src/lib/queryClient';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -40,9 +42,11 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider>
-        <ThemedShell />
-      </ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <ThemedShell />
+        </ThemeProvider>
+      </QueryClientProvider>
     </GestureHandlerRootView>
   );
 }
