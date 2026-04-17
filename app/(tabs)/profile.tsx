@@ -19,8 +19,8 @@ type MenuItem = {
 const ITEMS: MenuItem[] = [
   { key: 'progress', label: 'Mi progreso', icon: '📊', desc: '14 días activo', href: '/(tabs)/progress' },
   { key: 'journal', label: 'Mi diario', icon: '📔', desc: '6 entradas', href: '/journal/index' },
-  { key: 'goals', label: 'Mis metas', icon: '🎯', desc: '2 activas' },
-  { key: 'achievements', label: 'Logros', icon: '🏆', desc: '3 de 12' },
+  { key: 'goals', label: 'Mis metas', icon: '🎯', desc: '2 activas', href: '/goals' },
+  { key: 'achievements', label: 'Logros', icon: '🏆', desc: '3 de 12', href: '/achievements' },
   { key: 'settings', label: 'Configuración', icon: '⚙️', desc: null, href: '/settings/index' },
   { key: 'help', label: 'Ayuda y soporte', icon: '💬', desc: null },
 ];
