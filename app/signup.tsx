@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 
 import { Button } from '@/src/components/Button';
 import { Input } from '@/src/components/Input';
+import { AuthHeader } from '@/src/components/auth/AuthHeader';
+import { SocialAuthButtons } from '@/src/components/auth/SocialAuthButtons';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 
@@ -20,42 +22,11 @@ export default function SignUpScreen() {
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={{ marginBottom: 36 }}>
-        <Text
-          style={{
-            fontFamily: fontFamily.mono,
-            fontSize: 11,
-            letterSpacing: 1.4,
-            color: t.primary,
-            textTransform: 'uppercase',
-            marginBottom: 14,
-          }}
-        >
-          Paso 1 de 2
-        </Text>
-        <Text
-          style={{
-            fontFamily: fontFamily.serifItalic,
-            fontSize: 38,
-            lineHeight: 40,
-            letterSpacing: -1,
-            color: t.text,
-          }}
-        >
-          Crea tu espacio{'\n'}seguro
-        </Text>
-        <Text
-          style={{
-            fontFamily: fontFamily.sans,
-            fontSize: 14,
-            color: t.textMuted,
-            marginTop: 14,
-            lineHeight: 21,
-          }}
-        >
-          Sólo necesitas un email. Tu información se mantiene encriptada y privada.
-        </Text>
-      </View>
+      <AuthHeader
+        eyebrow="Paso 1 de 2"
+        title={'Crea tu espacio\nseguro'}
+        subtitle="Sólo necesitas un email. Tu información se mantiene encriptada y privada."
+      />
 
       <View style={{ gap: 12 }}>
         <Input
@@ -63,9 +34,7 @@ export default function SignUpScreen() {
           onChange={setEmail}
           placeholder="tu@email.com"
           keyboardType="email-address"
-          icon={
-            <Text style={{ color: t.textMuted, fontSize: 16 }}>✉</Text>
-          }
+          icon={<Text style={{ color: t.textMuted, fontSize: 16 }}>✉</Text>}
         />
         <Input
           value={password}
@@ -83,21 +52,10 @@ export default function SignUpScreen() {
         />
       </View>
 
-      <View
-        style={{
-          marginTop: 8,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
+      <View style={styles.encryptRow}>
         <Text style={{ color: t.sage, fontSize: 12 }}>🛡</Text>
         <Text
-          style={{
-            fontFamily: fontFamily.sans,
-            fontSize: 12,
-            color: t.textSubtle,
-          }}
+          style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textSubtle }}
         >
           Encriptación de extremo a extremo
         </Text>
@@ -107,45 +65,14 @@ export default function SignUpScreen() {
         <Button onPress={() => router.push('/quiz')}>Crear cuenta</Button>
       </View>
 
-      <View style={styles.divider}>
-        <View style={[styles.line, { backgroundColor: t.border }]} />
-        <Text
-          style={{
-            fontFamily: fontFamily.sans,
-            fontSize: 12,
-            color: t.textSubtle,
-          }}
-        >
-          o continúa con
-        </Text>
-        <View style={[styles.line, { backgroundColor: t.border }]} />
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {['Google', 'Apple'].map((label) => (
-          <Pressable
-            key={label}
-            style={[
-              styles.socialBtn,
-              { backgroundColor: t.surface, borderColor: t.border },
-            ]}
-          >
-            <Text
-              style={{
-                fontFamily: fontFamily.sansMedium,
-                fontSize: 14,
-                color: t.text,
-              }}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <SocialAuthButtons />
 
       <View style={{ flex: 1 }} />
 
-      <Pressable onPress={() => router.push('/quiz')} style={{ paddingTop: 24, alignItems: 'center' }}>
+      <Pressable
+        onPress={() => router.push('/signin')}
+        style={{ paddingTop: 24, alignItems: 'center' }}
+      >
         <Text
           style={{
             fontFamily: fontFamily.sans,
@@ -170,20 +97,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     minHeight: '100%',
   },
-  divider: {
+  encryptRow: {
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginTop: 28,
-    marginBottom: 18,
-  },
-  line: { flex: 1, height: 1 },
-  socialBtn: {
-    flex: 1,
-    height: 54,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
   },
 });

@@ -56,6 +56,11 @@ function ThemedShell() {
         <Stack.Screen name="welcome" />
         <Stack.Screen name="aura-intro" />
         <Stack.Screen name="signup" />
+        <Stack.Screen name="signin" />
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="check-email" />
+        <Stack.Screen name="verify-email" />
+        <Stack.Screen name="reset-password" />
         <Stack.Screen name="quiz" />
         <Stack.Screen name="(tabs)" />
       </Stack>
