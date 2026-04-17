@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { Button } from '@/src/components/Button';
@@ -43,6 +44,12 @@ export default function ExerciseDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const exercise = EXERCISES[id ?? '4-7-8'] ?? EXERCISES['4-7-8'];
+  const [favorited, setFavorited] = useState(false);
+
+  const toggleFavorite = () => {
+    setFavorited((v) => !v);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -67,10 +74,13 @@ export default function ExerciseDetailScreen() {
             <Text style={{ color: '#fff', fontSize: 18 }}>‹</Text>
           </Pressable>
           <Pressable
+            onPress={toggleFavorite}
             style={[styles.iconBtn, { right: 20 }]}
-            accessibilityLabel="Guardar favorito"
+            accessibilityLabel={favorited ? 'Quitar de favoritos' : 'Guardar favorito'}
           >
-            <Text style={{ color: '#fff', fontSize: 16 }}>♡</Text>
+            <Text style={{ color: '#fff', fontSize: 16 }}>
+              {favorited ? '♥' : '♡'}
+            </Text>
           </Pressable>
           <AuraOrb size={180} intensity={1.5} speed={0.6} />
           <Text style={[styles.heroEyebrow]}>

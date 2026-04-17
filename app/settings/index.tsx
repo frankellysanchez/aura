@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -9,6 +9,49 @@ import { useRouter } from 'expo-router';
 
 import { useTheme, type ThemeMode } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+
+/**
+ * Item-level mock handlers. Each shows a short toast-style Alert so the tap
+ * has feedback while the backend isn't wired yet.
+ */
+const MOCK_MESSAGES: Record<string, { title: string; body: string }> = {
+  email: {
+    title: 'Correo electrónico',
+    body: 'Pronto podrás cambiar tu correo desde aquí. Por ahora usa tu email original para iniciar sesión.',
+  },
+  pw: {
+    title: 'Cambiar contraseña',
+    body: 'Te enviaremos un enlace seguro a tu correo para que crees una nueva contraseña.',
+  },
+  data: {
+    title: 'Datos y privacidad',
+    body: 'MiTerapia cifra tus datos de extremo a extremo. Tú decides qué se comparte y con quién.',
+  },
+  export: {
+    title: 'Exportar mis datos',
+    body: 'Recibirás un correo con un .zip de tus entradas, check-ins y conversaciones.',
+  },
+  lang: {
+    title: 'Idioma',
+    body: 'Muy pronto podrás elegir entre Español, English y Português.',
+  },
+  voice: {
+    title: 'Voz de Aura',
+    body: 'Cálida · Directa · Suave · Mezcla. Por ahora, Aura se expresa en tono cálido.',
+  },
+  help: {
+    title: 'Centro de ayuda',
+    body: 'Se abrirá help.miterapia.ai en tu navegador cuando conectemos los links reales.',
+  },
+  feedback: {
+    title: 'Enviar comentarios',
+    body: 'Aura lee cada comentario. Gracias por ayudarnos a crecer.',
+  },
+  tos: {
+    title: 'Términos y privacidad',
+    body: 'Link a miterapia.ai/terms y miterapia.ai/privacy cuando estén publicados.',
+  },
+};
 
 type Item = {
   id: string;
@@ -138,12 +181,15 @@ export default function SettingsScreen() {
               {g.items.map((it, i) => {
                 const subOverride =
                   it.id === 'theme' ? THEME_LABEL[mode] : undefined;
+                const mock = MOCK_MESSAGES[it.id];
                 const onPress =
                   it.id === 'profile'
                     ? () => router.push('/settings/edit-profile')
                     : it.id === 'theme'
                       ? () => setAppearanceOpen(true)
-                      : undefined;
+                      : mock
+                        ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
+                        : undefined;
                 return (
                   <Row
                     key={it.id}
@@ -162,6 +208,20 @@ export default function SettingsScreen() {
         ))}
 
         <Pressable
+          onPress={() =>
+            Alert.alert(
+              'Cerrar sesión',
+              '¿Seguro que quieres cerrar sesión? Tus datos siguen guardados.',
+              [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                  text: 'Cerrar sesión',
+                  style: 'destructive',
+                  onPress: () => router.replace('/signin'),
+                },
+              ]
+            )
+          }
           style={{
             paddingVertical: 14,
             borderRadius: 16,
