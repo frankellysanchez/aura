@@ -1,0 +1,275 @@
+import React, { useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { MotiView } from 'moti';
+
+import { useTheme } from '@/src/theme/ThemeContext';
+import { fontFamily } from '@/src/theme/typography';
+
+const MOODS = ['😔', '🌧', '⛅', '🌤', '☀️', '✨'];
+
+const PROMPTS = [
+  '¿Qué te dio alivio hoy?',
+  '¿Qué emoción fue la más fuerte?',
+  '¿Qué le dirías a ti de mañana?',
+  'Una cosa por la que sientes gratitud',
+  '¿Qué te costó hoy?',
+];
+
+export default function JournalNewScreen() {
+  const { t } = useTheme();
+  const router = useRouter();
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [mood, setMood] = useState<string | null>(null);
+  const [promptIndex, setPromptIndex] = useState(0);
+
+  const canSave = Boolean(body.trim() || title.trim());
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: t.bg }}
+    >
+      <View
+        style={[
+          styles.topBar,
+          { borderBottomColor: t.border, backgroundColor: t.bg },
+        ]}
+      >
+        <Pressable onPress={() => router.back()} hitSlop={10}>
+          <Text
+            style={{ fontFamily: fontFamily.sans, fontSize: 15, color: t.textMuted }}
+          >
+            Cancelar
+          </Text>
+        </Pressable>
+        <Text
+          style={{
+            fontFamily: fontFamily.mono,
+            fontSize: 10,
+            letterSpacing: 1.2,
+            color: t.textSubtle,
+            textTransform: 'uppercase',
+          }}
+        >
+          Nueva entrada
+        </Text>
+        <Pressable
+          onPress={canSave ? () => router.back() : undefined}
+          hitSlop={10}
+          disabled={!canSave}
+        >
+          <Text
+            style={{
+              fontFamily: fontFamily.sansSemiBold,
+              fontSize: 15,
+              color: canSave ? t.primary : t.textSubtle,
+            }}
+          >
+            Guardar
+          </Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* mood selector */}
+        <Text
+          style={{
+            fontFamily: fontFamily.mono,
+            fontSize: 10,
+            letterSpacing: 1.2,
+            color: t.textMuted,
+            textTransform: 'uppercase',
+            marginBottom: 10,
+          }}
+        >
+          ¿Cómo estás?
+        </Text>
+        <View style={styles.moodRow}>
+          {MOODS.map((m) => {
+            const on = mood === m;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => setMood(m)}
+                style={[
+                  styles.moodCell,
+                  {
+                    backgroundColor: on ? t.primary : t.surface,
+                    borderColor: on ? t.primary : t.border,
+                  },
+                ]}
+              >
+                <MotiView
+                  animate={{ scale: on ? 1.08 : 1 }}
+                  transition={{ type: 'timing', duration: 200 }}
+                >
+                  <Text style={{ fontSize: 22 }}>{m}</Text>
+                </MotiView>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* title */}
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Título…"
+          placeholderTextColor={t.textSubtle}
+          style={{
+            marginTop: 20,
+            paddingVertical: 4,
+            paddingBottom: 14,
+            fontFamily: fontFamily.serifItalic,
+            fontSize: 30,
+            letterSpacing: -0.6,
+            color: t.text,
+            lineHeight: 34,
+          }}
+        />
+
+        {/* prompt chip */}
+        <Pressable
+          onPress={() => setPromptIndex((i) => (i + 1) % PROMPTS.length)}
+          style={[
+            styles.promptChip,
+            { backgroundColor: t.sageTint, borderColor: t.sage + '66' },
+          ]}
+        >
+          <Text style={{ color: t.sage, fontSize: 11 }}>⏱</Text>
+          <Text
+            style={{
+              fontFamily: fontFamily.sans,
+              fontSize: 12,
+              color: t.text,
+              flex: 1,
+            }}
+          >
+            {PROMPTS[promptIndex]}
+          </Text>
+          <Text style={{ color: t.textMuted, fontSize: 11 }}>⟳</Text>
+        </Pressable>
+
+        {/* body */}
+        <TextInput
+          value={body}
+          onChangeText={setBody}
+          placeholder="Escribe lo que necesites… Nadie más va a leerlo."
+          placeholderTextColor={t.textSubtle}
+          multiline
+          textAlignVertical="top"
+          style={{
+            minHeight: 300,
+            marginTop: 16,
+            fontFamily: fontFamily.serifItalic,
+            fontSize: 17,
+            lineHeight: 27,
+            color: t.text,
+          }}
+        />
+      </ScrollView>
+
+      {/* bottom toolbar */}
+      <View
+        style={[
+          styles.toolbar,
+          { borderTopColor: t.border, backgroundColor: t.surface },
+        ]}
+      >
+        {['📷', '🎙', '✨'].map((icon) => (
+          <Pressable
+            key={icon}
+            style={[
+              styles.toolBtn,
+              { borderColor: t.border },
+            ]}
+          >
+            <Text style={{ fontSize: 17, color: t.textMuted }}>{icon}</Text>
+          </Pressable>
+        ))}
+        <Text
+          style={{
+            marginLeft: 'auto',
+            fontFamily: fontFamily.mono,
+            fontSize: 10,
+            color: t.textSubtle,
+            letterSpacing: 1,
+          }}
+        >
+          {body.length} caracteres
+        </Text>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    paddingTop: 62,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+  },
+  moodRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  moodCell: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promptChip: {
+    marginBottom: 8,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    maxWidth: '100%',
+  },
+  toolbar: {
+    borderTopWidth: 1,
+    paddingTop: 12,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
