@@ -1,22 +1,33 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import type { Href } from 'expo-router';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 
-const ITEMS = [
-  { key: 'progress', label: 'Mi progreso', icon: '📊', desc: '14 días activo' },
-  { key: 'journal', label: 'Mi diario', icon: '📔', desc: '6 entradas' },
+type MenuItem = {
+  key: string;
+  label: string;
+  icon: string;
+  desc: string | null;
+  href?: Href;
+};
+
+const ITEMS: MenuItem[] = [
+  { key: 'progress', label: 'Mi progreso', icon: '📊', desc: '14 días activo', href: '/(tabs)/progress' },
+  { key: 'journal', label: 'Mi diario', icon: '📔', desc: '6 entradas', href: '/journal' },
   { key: 'goals', label: 'Mis metas', icon: '🎯', desc: '2 activas' },
   { key: 'achievements', label: 'Logros', icon: '🏆', desc: '3 de 12' },
-  { key: 'settings', label: 'Configuración', icon: '⚙️', desc: null as string | null },
-  { key: 'help', label: 'Ayuda y soporte', icon: '💬', desc: null as string | null },
+  { key: 'settings', label: 'Configuración', icon: '⚙️', desc: null, href: '/settings' },
+  { key: 'help', label: 'Ayuda y soporte', icon: '💬', desc: null },
 ];
 
 export default function ProfileScreen() {
   const { t, shadow } = useTheme();
+  const router = useRouter();
 
   return (
     <ScrollView
@@ -108,6 +119,7 @@ export default function ProfileScreen() {
             7 días gratis · $9.99/mes
           </Text>
           <Pressable
+            onPress={() => router.push('/plans')}
             style={{
               marginTop: 14,
               alignSelf: 'flex-start',
@@ -136,6 +148,7 @@ export default function ProfileScreen() {
           {ITEMS.map((item, i) => (
             <Pressable
               key={item.key}
+              onPress={item.href ? () => router.push(item.href!) : undefined}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -177,6 +190,7 @@ export default function ProfileScreen() {
       {/* crisis mode */}
       <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
         <Pressable
+          onPress={() => router.push('/crisis')}
           style={{
             backgroundColor: t.coralTint,
             borderRadius: 22,

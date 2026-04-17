@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import { Easing } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
@@ -19,6 +20,7 @@ const MOODS = [
 
 export default function HomeScreen() {
   const { t, shadow } = useTheme();
+  const router = useRouter();
   const [mood, setMood] = useState<number | null>(null);
 
   const slideIn = (delay: number) => ({
@@ -56,7 +58,7 @@ export default function HomeScreen() {
       </MotiView>
 
       <MotiView {...slideIn(150)} style={{ paddingHorizontal: 20 }}>
-        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, padding: 22 }, shadow]}>
+        <Pressable onPress={() => router.push('/mood')} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, padding: 22 }, shadow]}>
           <View style={[styles.headerRow, { marginBottom: 18 }]}>
             <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.text, letterSpacing: -0.1 }}>
               Check-in diario
@@ -98,11 +100,12 @@ export default function HomeScreen() {
               );
             })}
           </View>
-        </View>
+        </Pressable>
       </MotiView>
 
       <MotiView {...slideIn(250)} style={{ paddingHorizontal: 16, marginTop: 14 }}>
-        <View
+        <Pressable
+          onPress={() => router.push('/(tabs)/chat')}
           style={[
             {
               backgroundColor: t.surface,
@@ -190,14 +193,15 @@ export default function HomeScreen() {
           >
             <Text style={{ color: '#fff', fontSize: 16, lineHeight: 16 }}>→</Text>
           </View>
-        </View>
+        </Pressable>
       </MotiView>
 
       <MotiView {...slideIn(350)} style={{ paddingHorizontal: 20, marginTop: 14 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 10 }}>
+        <Pressable onPress={() => router.push('/(tabs)/practice')} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 10 }}>
           <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.textMuted }}>Sugerido para ti</Text>
           <Text style={{ color: t.primary, fontFamily: fontFamily.sansMedium, fontSize: 12 }}>Ver todos →</Text>
-        </View>
+        </Pressable>
+        <Pressable onPress={() => router.push('/exercise/4-7-8')}>
         <LinearGradient
           colors={[t.sageTint, t.coralTint]}
           start={{ x: 0, y: 0 }}
@@ -221,6 +225,7 @@ export default function HomeScreen() {
             <Text style={{ color: t.bg, fontSize: 14 }}>▶</Text>
           </View>
         </LinearGradient>
+        </Pressable>
       </MotiView>
 
       <MotiView {...slideIn(450)} style={{ paddingHorizontal: 20, flexDirection: 'row', gap: 10, marginTop: 18 }}>

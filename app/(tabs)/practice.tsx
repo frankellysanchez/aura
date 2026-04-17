@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
@@ -29,6 +30,7 @@ const FILTERS = ['Todos', 'Respiración', 'Meditación', 'CBT', 'Sueño', 'Ansie
 
 export default function PracticeScreen() {
   const { t } = useTheme();
+  const router = useRouter();
   const [filter, setFilter] = useState('Todos');
   const [q, setQ] = useState('');
 
@@ -136,6 +138,7 @@ export default function PracticeScreen() {
             Respira con Aura. 60 segundos de calma.
           </Text>
           <Pressable
+            onPress={() => router.push('/exercise/play')}
             style={{
               marginTop: 18,
               paddingVertical: 10,
@@ -155,8 +158,9 @@ export default function PracticeScreen() {
 
       <View style={{ paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {filtered.map((e, i) => (
-          <View
+          <Pressable
             key={i}
+            onPress={() => router.push('/exercise/4-7-8')}
             style={{
               width: '48%',
               backgroundColor: t.surface,
@@ -192,7 +196,7 @@ export default function PracticeScreen() {
               <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: t.textSubtle }} />
               <Text style={{ fontFamily: fontFamily.sans, fontSize: 11, color: t.textMuted }}>{e.level}</Text>
             </View>
-          </View>
+          </Pressable>
         ))}
       </View>
     </ScrollView>
