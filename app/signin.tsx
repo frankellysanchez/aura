@@ -8,6 +8,7 @@ import { AuthHeader } from '@/src/components/auth/AuthHeader';
 import { SocialAuthButtons } from '@/src/components/auth/SocialAuthButtons';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useSignIn } from '@/src/features/auth/useSignIn';
 
 export default function SignInScreen() {
   const { t } = useTheme();
@@ -15,6 +16,14 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const { signIn, loading, error, clearError } = useSignIn();
+
+  const canSubmit = email.trim().length > 0 && password.length > 0 && !loading;
+
+  async function onSubmit() {
+    const ok = await signIn(email, password);
+    if (ok) router.replace('/(tabs)');
+  }
 
   return (
     <ScrollView
@@ -31,14 +40,20 @@ export default function SignInScreen() {
       <View style={{ gap: 12 }}>
         <Input
           value={email}
-          onChange={setEmail}
+          onChange={(v) => {
+            setEmail(v);
+            if (error) clearError();
+          }}
           placeholder="tu@email.com"
           keyboardType="email-address"
           icon={<Text style={{ color: t.textMuted, fontSize: 16 }}>✉</Text>}
         />
         <Input
           value={password}
-          onChange={setPassword}
+          onChange={(v) => {
+            setPassword(v);
+            if (error) clearError();
+          }}
           placeholder="Contraseña"
           secureTextEntry={!showPw}
           icon={<Text style={{ color: t.textMuted, fontSize: 16 }}>🔒</Text>}
@@ -51,6 +66,19 @@ export default function SignInScreen() {
           }
         />
       </View>
+
+      {error && (
+        <Text
+          style={{
+            marginTop: 12,
+            fontFamily: fontFamily.sans,
+            fontSize: 13,
+            color: t.coral,
+          }}
+        >
+          {error}
+        </Text>
+      )}
 
       <Pressable
         onPress={() => router.push('/forgot-password')}
@@ -68,7 +96,9 @@ export default function SignInScreen() {
       </Pressable>
 
       <View style={{ marginTop: 20 }}>
-        <Button onPress={() => router.replace('/(tabs)')}>Iniciar sesión</Button>
+        <Button disabled={!canSubmit} onPress={onSubmit}>
+          {loading ? 'Entrando...' : 'Iniciar sesión'}
+        </Button>
       </View>
 
       <SocialAuthButtons />

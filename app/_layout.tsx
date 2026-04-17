@@ -22,6 +22,7 @@ import {
 
 import { ThemeProvider, useTheme } from '@/src/theme/ThemeContext';
 import { queryClient } from '@/src/lib/queryClient';
+import { AuthGate } from '@/src/components/AuthGate';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -44,7 +45,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <ThemedShell />
+          <AuthGate>
+            <ThemedShell />
+          </AuthGate>
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

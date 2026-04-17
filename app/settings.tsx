@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 
 import { useTheme, type ThemeMode } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useSignOut } from '@/src/features/auth/useSignOut';
 
 /**
  * Item-level mock handlers. Each shows a short toast-style Alert so the tap
@@ -117,6 +118,7 @@ export default function SettingsScreen() {
   const { t, mode, setMode } = useTheme();
   const router = useRouter();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const { signOut } = useSignOut();
 
   // Build toggles state from initial values once
   const initialToggles: Record<string, boolean> = {};
@@ -220,7 +222,10 @@ export default function SettingsScreen() {
                 {
                   text: 'Cerrar sesión',
                   style: 'destructive',
-                  onPress: () => router.replace('/signin'),
+                  onPress: async () => {
+                    await signOut();
+                    router.replace('/signin');
+                  },
                 },
               ]
             )

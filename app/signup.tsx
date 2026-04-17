@@ -8,6 +8,7 @@ import { AuthHeader } from '@/src/components/auth/AuthHeader';
 import { SocialAuthButtons } from '@/src/components/auth/SocialAuthButtons';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useSignUp } from '@/src/features/auth/useSignUp';
 
 export default function SignUpScreen() {
   const { t } = useTheme();
@@ -15,6 +16,22 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const { signUp, loading, error, clearError } = useSignUp();
+
+  const canSubmit =
+    email.includes('@') && password.length >= 8 && !loading;
+
+  async function onSubmit() {
+    const result = await signUp(email, password);
+    if (!result.ok) return;
+    if (result.needsEmailConfirmation) {
+      // User must click the link in their email before they can sign in.
+      router.replace('/check-email');
+    } else {
+      // Confirmation disabled in Supabase dashboard → straight to the quiz
+      router.replace('/quiz');
+    }
+  }
 
   return (
     <ScrollView
@@ -31,15 +48,21 @@ export default function SignUpScreen() {
       <View style={{ gap: 12 }}>
         <Input
           value={email}
-          onChange={setEmail}
+          onChange={(v) => {
+            setEmail(v);
+            if (error) clearError();
+          }}
           placeholder="tu@email.com"
           keyboardType="email-address"
           icon={<Text style={{ color: t.textMuted, fontSize: 16 }}>✉</Text>}
         />
         <Input
           value={password}
-          onChange={setPassword}
-          placeholder="Contraseña"
+          onChange={(v) => {
+            setPassword(v);
+            if (error) clearError();
+          }}
+          placeholder="Contraseña (mínimo 8 caracteres)"
           secureTextEntry={!showPw}
           icon={<Text style={{ color: t.textMuted, fontSize: 16 }}>🔒</Text>}
           trailing={
@@ -52,6 +75,19 @@ export default function SignUpScreen() {
         />
       </View>
 
+      {error && (
+        <Text
+          style={{
+            marginTop: 12,
+            fontFamily: fontFamily.sans,
+            fontSize: 13,
+            color: t.coral,
+          }}
+        >
+          {error}
+        </Text>
+      )}
+
       <View style={styles.encryptRow}>
         <Text style={{ color: t.sage, fontSize: 12 }}>🛡</Text>
         <Text
@@ -62,7 +98,9 @@ export default function SignUpScreen() {
       </View>
 
       <View style={{ marginTop: 24 }}>
-        <Button onPress={() => router.push('/quiz')}>Crear cuenta</Button>
+        <Button disabled={!canSubmit} onPress={onSubmit}>
+          {loading ? 'Creando cuenta...' : 'Crear cuenta'}
+        </Button>
       </View>
 
       <SocialAuthButtons />

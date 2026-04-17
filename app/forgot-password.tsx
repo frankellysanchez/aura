@@ -7,11 +7,20 @@ import { Input } from '@/src/components/Input';
 import { AuthHeader } from '@/src/components/auth/AuthHeader';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useForgotPassword } from '@/src/features/auth/useForgotPassword';
 
 export default function ForgotPasswordScreen() {
   const { t } = useTheme();
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const { sendReset, loading, error, clearError } = useForgotPassword();
+
+  const canSubmit = email.includes('@') && !loading;
+
+  async function onSubmit() {
+    const ok = await sendReset(email);
+    if (ok) router.push('/check-email');
+  }
 
   return (
     <ScrollView
@@ -37,14 +46,32 @@ export default function ForgotPasswordScreen() {
 
       <Input
         value={email}
-        onChange={setEmail}
+        onChange={(v) => {
+          setEmail(v);
+          if (error) clearError();
+        }}
         placeholder="tu@email.com"
         keyboardType="email-address"
         icon={<Text style={{ color: t.textMuted, fontSize: 16 }}>✉</Text>}
       />
 
+      {error && (
+        <Text
+          style={{
+            marginTop: 12,
+            fontFamily: fontFamily.sans,
+            fontSize: 13,
+            color: t.coral,
+          }}
+        >
+          {error}
+        </Text>
+      )}
+
       <View style={{ marginTop: 20 }}>
-        <Button onPress={() => router.push('/check-email')}>Enviar enlace</Button>
+        <Button disabled={!canSubmit} onPress={onSubmit}>
+          {loading ? 'Enviando...' : 'Enviar enlace'}
+        </Button>
       </View>
 
       <View style={{ flex: 1 }} />
