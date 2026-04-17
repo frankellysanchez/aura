@@ -5,6 +5,7 @@ import {
   Canvas,
   Circle,
   Group,
+  LinearGradient,
   RadialGradient,
   vec,
   useClock,
@@ -18,14 +19,19 @@ type Props = {
 };
 
 /**
- * Aura orb — volumetric sphere rendered with a single 7-stop radial gradient.
+ * Aura orb — pastel volumetric sphere.
  *
- * The gradient is centered at (32%, 28%) of the sphere so the sphere reads as
- * lit from the upper-left. Stops go from a near-white highlight to a deep
- * purple shadow edge, giving a 3D ball look with no extra accent blobs.
- *
- * Outer glow + an inner dark ring simulate the CSS `box-shadow: inset ...`
- * that the prototype uses. Particles orbit around the sphere.
+ * Layer stack (bottom → top), mirrors the CSS reference:
+ *   1. Soft outer glow (rgba(189,176,255,0.12), blur 24)
+ *   2. Base body: linear gradient at 145° through
+ *      #cabcf4 → #b9afd9 → #bfc7d8 → #bcc9c3
+ *   3. Bottom-right mint accent (radial at 72%/78%)
+ *   4. Top-left warm highlight: cream → pink (radial at 36%/28%)
+ *   5. Inset top rim (white 0.28 alpha) — the `inset 0 1px 1px` in CSS
+ *   6. Subtle bottom shading for 3D depth (not present in the CSS ref but
+ *      needed once the sphere breathes — keeps it from looking flat when
+ *      scaled up)
+ *   7. Particles in the palette's accent colors
  */
 export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
   const clock = useClock();
@@ -44,15 +50,23 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
 
   const scaledRadius = useDerivedValue(() => radius * scale.value);
   const haloRadius = useDerivedValue(() => radius * 1.6 * scale.value);
-  const haloOpacity = useDerivedValue(() => 0.5 + glow.value * 0.5);
+  const haloOpacity = useDerivedValue(() => 0.55 + glow.value * 0.45);
 
-  // Light source at CSS 32%, 28% → pixel offset from sphere center
-  const lightOffsetX = -radius * 0.36;
-  const lightOffsetY = -radius * 0.44;
-  // Farthest corner from the light point ≈ 0.99 of the sphere diameter
-  const gradientRadius = radius * 1.98;
+  // 145° linear gradient direction (CSS convention: 0° = up, clockwise).
+  // Vector = (sin(145°), -cos(145°)) ≈ (0.574, 0.819)
+  const half = radius * 1.05; // extend slightly beyond the circle so the last stop hits the edge
+  const gradStart = {
+    x: cx - 0.574 * half,
+    y: cy - 0.819 * half,
+  };
+  const gradEnd = {
+    x: cx + 0.574 * half,
+    y: cy + 0.819 * half,
+  };
 
-  const particleRadius = 6;
+  // Particles — palette taken from the CSS reference dots
+  const particleRadius = 7;
+  const particleColors = ['rgba(255,255,255,0.6)', 'rgba(255,220,205,0.9)', 'rgba(180,160,255,0.55)', 'rgba(200,220,255,0.5)'];
   const particles = useMemo(() => [0, 1, 2, 3], []);
   const particleData = particles.map((i) => {
     const cxP = useDerivedValue(() => {
@@ -65,8 +79,8 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
       const r = size * 0.65 + Math.sin(tick.value * 0.5 + i) * 8;
       return cy + Math.sin(angle) * r;
     });
-    const op = useDerivedValue(() => 0.4 + 0.3 * Math.sin(tick.value + i));
-    return { cxP, cyP, op, color: i % 2 === 0 ? '#c9a3e8' : '#f5e8f7' };
+    const op = useDerivedValue(() => 0.55 + 0.25 * Math.sin(tick.value + i));
+    return { cxP, cyP, op, color: particleColors[i] };
   });
 
   return (
@@ -79,49 +93,77 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
       }}
     >
       <Canvas style={{ width: canvasSize, height: canvasSize }}>
-        {/* Outer glow — 0 0 40px rgba(167,136,218,0.4) */}
+        {/* 1. Soft outer glow — matches box-shadow 0 0 24px rgba(189,176,255,0.12) */}
         <Group>
           <Circle cx={cx} cy={cy} r={haloRadius} opacity={haloOpacity}>
             <RadialGradient
               c={vec(cx, cy)}
               r={radius * 1.6}
-              colors={['rgba(167,136,218,0.4)', 'transparent']}
+              colors={['rgba(189,176,255,0.18)', 'transparent']}
               positions={[0, 0.6]}
             />
-            <BlurMask blur={30} style="normal" />
+            <BlurMask blur={26} style="normal" />
           </Circle>
         </Group>
 
-        {/* Main sphere — 7-stop radial gradient from light source */}
+        {/* 2. Base body — 145° linear gradient, 4 stops */}
+        <Circle cx={cx} cy={cy} r={scaledRadius}>
+          <LinearGradient
+            start={vec(gradStart.x, gradStart.y)}
+            end={vec(gradEnd.x, gradEnd.y)}
+            colors={['#cabcf4', '#b9afd9', '#bfc7d8', '#bcc9c3']}
+            positions={[0.08, 0.42, 0.72, 1.0]}
+          />
+        </Circle>
+
+        {/* 3. Bottom-right mint accent — radial-gradient at 72%/78% */}
         <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
-            c={vec(cx + lightOffsetX, cy + lightOffsetY)}
-            r={gradientRadius}
-            colors={[
-              '#f5e8f7', //  0%  highlight (almost white)
-              '#e4c7f0', // 12%
-              '#c9a3e8', // 28%
-              '#a788da', // 48%  base color
-              '#8168c4', // 68%
-              '#5a4592', // 85%
-              '#3d2d6b', // 100% deep shadow edge
-            ]}
-            positions={[0, 0.12, 0.28, 0.48, 0.68, 0.85, 1]}
+            c={vec(cx + radius * 0.44, cy + radius * 0.56)}
+            r={radius * 0.85}
+            colors={['rgba(207,255,225,0.32)', 'rgba(207,255,225,0)']}
+            positions={[0, 1]}
           />
         </Circle>
 
-        {/* Inset shadow — darkens the bottom-right edge slightly
-            Simulates: inset -8px -12px 30px rgba(60,30,100,0.4) */}
-        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.35}>
+        {/* 4. Top-left warm highlight — radial-gradient at 36%/28%
+              0% cream (92%) → 14% pink (72%) → 30% transparent */}
+        <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
-            c={vec(cx + radius * 0.25, cy + radius * 0.35)}
-            r={radius * 1.1}
-            colors={['transparent', 'transparent', 'rgba(60,30,100,0.55)']}
-            positions={[0, 0.55, 1]}
+            c={vec(cx - radius * 0.28, cy - radius * 0.44)}
+            r={radius * 0.9}
+            colors={[
+              'rgba(255,236,225,0.92)',
+              'rgba(245,212,221,0.72)',
+              'rgba(245,212,221,0)',
+            ]}
+            positions={[0, 0.2, 0.5]}
           />
         </Circle>
 
-        {/* Floating particles around the sphere */}
+        {/* 5. Inset top rim — the CSS `inset 0 1px 1px rgba(255,255,255,0.28)` */}
+        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.28}>
+          <RadialGradient
+            c={vec(cx, cy - radius * 0.92)}
+            r={radius * 0.35}
+            colors={['rgba(255,255,255,1)', 'transparent']}
+            positions={[0, 1]}
+          />
+        </Circle>
+
+        {/* 6. Very subtle bottom shade — keeps the 3D feel when the sphere
+              breathes at larger intensities. Kept much lighter than the
+              previous deep-purple orb to preserve the pastel palette. */}
+        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.12}>
+          <RadialGradient
+            c={vec(cx, cy + radius * 0.85)}
+            r={radius * 0.75}
+            colors={['rgba(40,30,70,0.5)', 'transparent']}
+            positions={[0, 1]}
+          />
+        </Circle>
+
+        {/* 7. Particles */}
         <Group>
           {particleData.map((p, i) => (
             <Circle
