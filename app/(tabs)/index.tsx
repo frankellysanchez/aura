@@ -1,0 +1,192 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MotiView } from 'moti';
+import { Easing } from 'react-native-reanimated';
+
+import { AuraOrb } from '@/src/components/AuraOrb';
+import { useTheme } from '@/src/theme/ThemeContext';
+import { fontFamily } from '@/src/theme/typography';
+
+const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
+const MOODS = [
+  { emoji: '😔', key: 0, label: 'Mal' },
+  { emoji: '😟', key: 1, label: 'Bajo' },
+  { emoji: '😐', key: 2, label: 'Regular' },
+  { emoji: '🙂', key: 3, label: 'Bien' },
+  { emoji: '😊', key: 4, label: 'Genial' },
+];
+
+export default function HomeScreen() {
+  const { t, shadow } = useTheme();
+  const [mood, setMood] = useState<number | null>(null);
+
+  const slideIn = (delay: number) => ({
+    from: { opacity: 0, translateY: 16 },
+    animate: { opacity: 1, translateY: 0 },
+    transition: { type: 'timing' as const, duration: 700, easing: CUBIC, delay },
+  });
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ paddingBottom: 110 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <MotiView {...slideIn(50)} style={{ paddingHorizontal: 24, paddingTop: 70, paddingBottom: 20 }}>
+        <View style={styles.headerRow}>
+          <Text style={{ fontFamily: fontFamily.mono, fontSize: 11, letterSpacing: 1.2, color: t.textMuted, textTransform: 'uppercase' }}>
+            Martes · 17 abr
+          </Text>
+          <LinearGradient
+            colors={[t.coral, t.primary]}
+            style={styles.avatar}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <Text style={{ color: '#fff', fontFamily: fontFamily.sansSemiBold, fontSize: 14 }}>F</Text>
+          </LinearGradient>
+        </View>
+        <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 34, letterSpacing: -0.8, lineHeight: 37, color: t.text, marginTop: 8 }}>
+          Hola, Frankelly
+        </Text>
+        <Text style={{ fontFamily: fontFamily.sans, fontSize: 15, color: t.textMuted, marginTop: 4 }}>
+          ¿Cómo te sientes hoy?
+        </Text>
+      </MotiView>
+
+      <MotiView {...slideIn(150)} style={{ paddingHorizontal: 20 }}>
+        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, padding: 22 }, shadow]}>
+          <View style={[styles.headerRow, { marginBottom: 18 }]}>
+            <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.text, letterSpacing: -0.1 }}>
+              Check-in diario
+            </Text>
+            <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: t.primaryTint }}>
+              <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1, color: t.primary }}>
+                +10 XP
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {MOODS.map((m) => {
+              const picked = mood === m.key;
+              return (
+                <Pressable key={m.key} onPress={() => setMood(m.key)} style={{ alignItems: 'center', gap: 6 }}>
+                  <MotiView
+                    animate={{ scale: picked ? 1.1 : 1 }}
+                    transition={{ type: 'timing', duration: 260, easing: CUBIC }}
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 24,
+                      backgroundColor: picked ? t.primary : t.surfaceSubtle,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      shadowColor: t.primary,
+                      shadowOffset: { width: 0, height: 6 },
+                      shadowOpacity: picked ? 0.33 : 0,
+                      shadowRadius: 16,
+                      elevation: picked ? 4 : 0,
+                    }}
+                  >
+                    <Text style={{ fontSize: picked ? 30 : 26 }}>{m.emoji}</Text>
+                  </MotiView>
+                  <Text style={{ fontFamily: fontFamily.sansMedium, fontSize: 10, color: picked ? t.primary : t.textSubtle, letterSpacing: 0.3 }}>
+                    {m.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </MotiView>
+
+      <MotiView {...slideIn(250)} style={{ paddingHorizontal: 20, marginTop: 14 }}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: t.surface, borderColor: t.border, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, overflow: 'hidden' },
+            shadow,
+          ]}
+        >
+          <View style={{ flexShrink: 0 }}>
+            <AuraOrb size={54} intensity={1} speed={0.8} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.sage }} />
+              <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1.2, color: t.sage, textTransform: 'uppercase' }}>
+                Aura está disponible
+              </Text>
+            </View>
+            <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 18, color: t.text, letterSpacing: -0.3 }}>
+              Continúa tu conversación
+            </Text>
+            <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted, marginTop: 4 }}>
+              Último mensaje hace 2 días
+            </Text>
+          </View>
+          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 16 }}>→</Text>
+          </View>
+        </View>
+      </MotiView>
+
+      <MotiView {...slideIn(350)} style={{ paddingHorizontal: 20, marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 10 }}>
+          <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.textMuted }}>Sugerido para ti</Text>
+          <Text style={{ color: t.primary, fontFamily: fontFamily.sansMedium, fontSize: 12 }}>Ver todos →</Text>
+        </View>
+        <LinearGradient
+          colors={[t.sageTint, t.coralTint]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ borderRadius: 28, padding: 20, flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 1, borderColor: t.border }}
+        >
+          <View style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 24, color: t.sage }}>🌬</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 18, color: t.text, letterSpacing: -0.2 }}>Respiración 4-7-8</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}>
+              <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted }}>5 min</Text>
+              <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: t.textSubtle }} />
+              <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted }}>Principiante</Text>
+              <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: t.textSubtle }} />
+              <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted }}>Ansiedad</Text>
+            </View>
+          </View>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.text, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: t.bg, fontSize: 14 }}>▶</Text>
+          </View>
+        </LinearGradient>
+      </MotiView>
+
+      <MotiView {...slideIn(450)} style={{ paddingHorizontal: 20, flexDirection: 'row', gap: 10, marginTop: 18 }}>
+        {[
+          { label: 'Racha', value: '3', unit: 'días', tone: t.coral },
+          { label: 'Ejercicios', value: '0', unit: 'esta semana', tone: t.sage },
+          { label: 'Diario', value: '0', unit: 'entradas', tone: t.primary },
+        ].map((s) => (
+          <View key={s.label} style={{ flex: 1, backgroundColor: t.surface, borderRadius: 20, padding: 14, borderWidth: 1, borderColor: t.border }}>
+            <Text style={{ fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 1, color: t.textSubtle, textTransform: 'uppercase' }}>
+              {s.label}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 }}>
+              <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 24, color: s.tone, letterSpacing: -0.5 }}>
+                {s.value}
+              </Text>
+              <Text style={{ fontFamily: fontFamily.sans, fontSize: 10, color: t.textMuted }}>{s.unit}</Text>
+            </View>
+          </View>
+        ))}
+      </MotiView>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 28, borderWidth: 1 },
+});

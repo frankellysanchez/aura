@@ -1,0 +1,331 @@
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { MotiView } from 'moti';
+import { Easing } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import { Button } from '@/src/components/Button';
+import { useTheme } from '@/src/theme/ThemeContext';
+import { fontFamily } from '@/src/theme/typography';
+
+const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
+
+type Tone = 'primary' | 'sage' | 'coral';
+type Option = { key: string; label: string; emoji: string; tone: Tone };
+type Step = { q: string; hint: string; opts: Option[]; multi: boolean };
+
+const QUIZ_STEPS: Step[] = [
+  {
+    q: '¿Cómo te describirías hoy?',
+    hint: 'Elige el que más se acerque',
+    opts: [
+      { key: 'stressed', label: 'Estresado', emoji: '😩', tone: 'coral' },
+      { key: 'anxious', label: 'Ansioso', emoji: '😟', tone: 'primary' },
+      { key: 'sad', label: 'Triste', emoji: '😢', tone: 'primary' },
+      { key: 'ok', label: 'Bien', emoji: '🙂', tone: 'sage' },
+    ],
+    multi: false,
+  },
+  {
+    q: '¿Qué te trajo aquí?',
+    hint: 'Puedes elegir varios',
+    opts: [
+      { key: 'sleep', label: 'Dormir mejor', emoji: '😴', tone: 'primary' },
+      { key: 'anxiety', label: 'Manejar ansiedad', emoji: '💭', tone: 'coral' },
+      { key: 'mood', label: 'Entender mi ánimo', emoji: '🌿', tone: 'sage' },
+      { key: 'habits', label: 'Hábitos saludables', emoji: '✨', tone: 'primary' },
+      { key: 'selfcare', label: 'Auto-cuidado', emoji: '🌸', tone: 'coral' },
+      { key: 'clarity', label: 'Claridad mental', emoji: '🍃', tone: 'sage' },
+    ],
+    multi: true,
+  },
+  {
+    q: '¿Has hecho terapia antes?',
+    hint: 'Esto ayuda a Aura a adaptarse',
+    opts: [
+      { key: 'yes-now', label: 'Sí, actualmente', emoji: '✓', tone: 'sage' },
+      { key: 'yes-past', label: 'En el pasado', emoji: '◐', tone: 'primary' },
+      { key: 'no', label: 'Nunca', emoji: '○', tone: 'coral' },
+      { key: 'skip', label: 'Prefiero no decir', emoji: '—', tone: 'primary' },
+    ],
+    multi: false,
+  },
+  {
+    q: '¿Cuándo prefieres practicar?',
+    hint: 'Te enviaremos un recordatorio suave',
+    opts: [
+      { key: 'morning', label: 'Por la mañana', emoji: '🌅', tone: 'coral' },
+      { key: 'noon', label: 'A mediodía', emoji: '☀️', tone: 'sage' },
+      { key: 'evening', label: 'Por la tarde', emoji: '🌇', tone: 'primary' },
+      { key: 'night', label: 'Antes de dormir', emoji: '🌙', tone: 'primary' },
+    ],
+    multi: false,
+  },
+  {
+    q: '¿Cómo quieres que Aura te hable?',
+    hint: 'Puedes cambiarlo después',
+    opts: [
+      { key: 'warm', label: 'Cálida y cercana', emoji: '💛', tone: 'coral' },
+      { key: 'direct', label: 'Directa y clara', emoji: '→', tone: 'primary' },
+      { key: 'gentle', label: 'Suave y poética', emoji: '🌸', tone: 'sage' },
+      { key: 'balanced', label: 'Una mezcla', emoji: '◈', tone: 'primary' },
+    ],
+    multi: false,
+  },
+];
+
+export default function QuizScreen() {
+  const { t } = useTheme();
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
+  const [direction, setDirection] = useState<1 | -1>(1);
+
+  const current = QUIZ_STEPS[step];
+  const picked = answers[step] ?? (current.multi ? [] : null);
+  const canContinue = current.multi
+    ? Array.isArray(picked) && picked.length > 0
+    : picked !== null;
+
+  const toneColor: Record<Tone, string> = { primary: t.primary, sage: t.sage, coral: t.coral };
+  const toneTint: Record<Tone, string> = {
+    primary: t.primaryTint,
+    sage: t.sageTint,
+    coral: t.coralTint,
+  };
+
+  function toggle(key: string) {
+    setAnswers((a) => {
+      if (current.multi) {
+        const arr = (a[step] as string[]) ?? [];
+        return {
+          ...a,
+          [step]: arr.includes(key) ? arr.filter((k) => k !== key) : [...arr, key],
+        };
+      }
+      return { ...a, [step]: key };
+    });
+  }
+
+  function next() {
+    if (step < QUIZ_STEPS.length - 1) {
+      setDirection(1);
+      setStep(step + 1);
+    } else {
+      router.replace('/(tabs)');
+    }
+  }
+
+  function back() {
+    if (step === 0) {
+      router.back();
+      return;
+    }
+    setDirection(-1);
+    setStep(step - 1);
+  }
+
+  const progress = ((step + 1) / QUIZ_STEPS.length) * 100;
+  const progressShared = useSharedValue(progress);
+  progressShared.value = withTiming(progress, { duration: 500, easing: CUBIC });
+
+  const progressStyle = useAnimatedStyle(() => ({
+    width: `${progressShared.value}%`,
+  }));
+
+  const gridCols = current.opts.length > 4 ? 2 : 1;
+  const itemHeight = current.opts.length > 4 ? 92 : 64;
+
+  return (
+    <View style={[styles.root, { backgroundColor: t.bg }]}>
+      {/* top bar */}
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={back}
+          style={[
+            styles.backBtn,
+            { backgroundColor: t.surface, borderColor: t.border },
+          ]}
+        >
+          <Text style={{ color: t.text, fontSize: 18 }}>‹</Text>
+        </Pressable>
+        <View style={[styles.progressTrack, { backgroundColor: t.borderStrong }]}>
+          <Animated.View style={[styles.progressFill, progressStyle]}>
+            <LinearGradient
+              colors={[t.sage, t.primary]}
+              style={{ flex: 1, borderRadius: 3 }}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+            />
+          </Animated.View>
+        </View>
+        <Text
+          style={{
+            fontFamily: fontFamily.mono,
+            fontSize: 11,
+            color: t.textMuted,
+            letterSpacing: 0.8,
+            minWidth: 36,
+            textAlign: 'right',
+          }}
+        >
+          {step + 1}/{QUIZ_STEPS.length}
+        </Text>
+      </View>
+
+      {/* question + options */}
+      <MotiView
+        key={step}
+        from={{ opacity: 0, translateX: direction * 24 }}
+        animate={{ opacity: 1, translateX: 0 }}
+        transition={{ type: 'timing', duration: 500, easing: CUBIC }}
+        style={{ flex: 1 }}
+      >
+        <Text
+          style={{
+            fontFamily: fontFamily.serifItalic,
+            fontSize: 30,
+            lineHeight: 33,
+            letterSpacing: -0.6,
+            color: t.text,
+          }}
+        >
+          {current.q}
+        </Text>
+        <Text
+          style={{
+            fontFamily: fontFamily.sans,
+            fontSize: 13,
+            color: t.textMuted,
+            marginTop: 10,
+            marginBottom: 28,
+          }}
+        >
+          {current.hint}
+        </Text>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          {current.opts.map((o, i) => {
+            const isPicked = current.multi
+              ? (picked as string[]).includes(o.key)
+              : picked === o.key;
+            return (
+              <MotiView
+                key={o.key}
+                from={{ opacity: 0, translateY: 10 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                transition={{
+                  type: 'timing',
+                  duration: 500,
+                  easing: CUBIC,
+                  delay: i * 50,
+                }}
+                style={{
+                  width: gridCols === 2 ? '48.5%' : '100%',
+                }}
+              >
+                <Pressable
+                  onPress={() => toggle(o.key)}
+                  style={{
+                    height: itemHeight,
+                    borderRadius: 18,
+                    backgroundColor: isPicked ? toneTint[o.tone] : t.surface,
+                    borderWidth: 1.5,
+                    borderColor: isPicked ? toneColor[o.tone] : t.border,
+                    flexDirection: gridCols === 2 ? 'column' : 'row',
+                    alignItems: 'center',
+                    justifyContent: gridCols === 2 ? 'center' : 'flex-start',
+                    gap: gridCols === 2 ? 6 : 14,
+                    paddingHorizontal: gridCols === 2 ? 10 : 18,
+                    position: 'relative',
+                    shadowColor: isPicked ? toneColor[o.tone] : 'transparent',
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: isPicked ? 0.13 : 0,
+                    shadowRadius: 14,
+                    elevation: isPicked ? 2 : 0,
+                  }}
+                >
+                  <Text style={{ fontSize: gridCols === 2 ? 22 : 20 }}>{o.emoji}</Text>
+                  <Text
+                    style={{
+                      fontFamily: fontFamily.sansMedium,
+                      fontSize: 15,
+                      color: isPicked ? toneColor[o.tone] : t.text,
+                    }}
+                  >
+                    {o.label}
+                  </Text>
+                  {isPicked && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 8,
+                        right: 8,
+                        width: 18,
+                        height: 18,
+                        borderRadius: 9,
+                        backgroundColor: toneColor[o.tone],
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>✓</Text>
+                    </View>
+                  )}
+                </Pressable>
+              </MotiView>
+            );
+          })}
+        </View>
+      </MotiView>
+
+      <View style={{ marginTop: 20 }}>
+        <Button disabled={!canContinue} onPress={next}>
+          {step === QUIZ_STEPS.length - 1 ? 'Finalizar' : 'Siguiente'}
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    paddingHorizontal: 28,
+    paddingTop: 70,
+    paddingBottom: 32,
+    overflow: 'hidden',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 28,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+});

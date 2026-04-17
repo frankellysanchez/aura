@@ -1,0 +1,65 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import 'react-native-reanimated';
+import { View } from 'react-native';
+
+import { useFonts } from 'expo-font';
+import {
+  Fraunces_400Regular_Italic,
+  Fraunces_500Medium_Italic,
+} from '@expo-google-fonts/fraunces';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+} from '@expo-google-fonts/inter';
+import {
+  JetBrainsMono_400Regular,
+  JetBrainsMono_500Medium,
+} from '@expo-google-fonts/jetbrains-mono';
+
+import { ThemeProvider, useTheme } from '@/src/theme/ThemeContext';
+
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Fraunces_400Regular_Italic,
+    Fraunces_500Medium_Italic,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    JetBrainsMono_400Regular,
+    JetBrainsMono_500Medium,
+  });
+
+  if (!fontsLoaded) return null;
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <ThemedShell />
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function ThemedShell() {
+  const { t, dark } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: t.bg } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="welcome" />
+        <Stack.Screen name="aura-intro" />
+        <Stack.Screen name="signup" />
+        <Stack.Screen name="quiz" />
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+    </View>
+  );
+}
