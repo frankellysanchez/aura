@@ -20,21 +20,16 @@ type Props = {
 /**
  * Aura orb — matte pastel sphere.
  *
- * Port of the user's final reference. Goal: "minimal, elegant, slightly
- * volumetric, no hard reflections, no glossy plastic effect". Accents are
- * small and faint, inset shadow is soft (not aggressive), drop shadow is
- * barely visible.
+ * Fix pass: the previous take rendered the peach & mint radial gradients as
+ * two visible blobs inside the sphere, and the base read too dark. Two
+ * adjustments:
  *
- * CSS reference:
- *   background:
- *     radial-gradient(circle at 35% 30%, rgba(255,185,170,0.55), transparent 22%),
- *     radial-gradient(circle at 68% 72%, rgba(190,255,220,0.28), transparent 20%),
- *     radial-gradient(circle at 50% 45%, rgba(255,255,255,0.08), transparent 40%),
- *     radial-gradient(circle at center, #9a90b9 0%, #7b729f 58%, #5d5685 100%);
- *   box-shadow:
- *     inset -18px -22px 30px rgba(0,0,0,0.18),
- *     inset 12px 14px 18px rgba(255,255,255,0.10),
- *     0 10px 18px rgba(0,0,0,0.08);
+ *  1. Accents use a larger blur radius and a 3-stop fade (color → half → 0)
+ *     instead of hard color-to-transparent. In Skia that means a RadialGradient
+ *     whose geometry is big enough that the falloff is gentle, plus a BlurMask
+ *     on each accent layer so it dissolves into the base.
+ *  2. Base lightened: the dark stop moves to the very edge only, and the mid
+ *     stop hits later. Inset shadow dialed back. Drop shadow almost removed.
  */
 export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
   const clock = useClock();
@@ -88,91 +83,107 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
       }}
     >
       <Canvas style={{ width: canvasSize, height: canvasSize }}>
-        {/* Drop shadow — 0 10px 18px rgba(0,0,0,0.08), very subtle */}
-        <Circle cx={cx} cy={cy + 10} r={scaledRadius} opacity={0.12}>
+        {/* Very subtle drop shadow */}
+        <Circle cx={cx} cy={cy + 8} r={scaledRadius} opacity={0.08}>
           <RadialGradient
-            c={vec(cx, cy + 10)}
+            c={vec(cx, cy + 8)}
             r={radius * 1.05}
             colors={['rgba(0,0,0,0.5)', 'transparent']}
-            positions={[0.6, 1]}
+            positions={[0.7, 1]}
           />
-          <BlurMask blur={14} style="normal" />
+          <BlurMask blur={16} style="normal" />
         </Circle>
 
-        {/* Soft breathing halo — tonal, not aggressive */}
+        {/* Outer breathing halo */}
         <Group>
           <Circle cx={cx} cy={cy} r={haloRadius} opacity={haloOpacity}>
             <RadialGradient
               c={vec(cx, cy)}
               r={radius * 1.5}
-              colors={['rgba(154,144,185,0.28)', 'transparent']}
+              colors={['rgba(168,158,198,0.25)', 'transparent']}
               positions={[0, 0.6]}
             />
             <BlurMask blur={22} style="normal" />
           </Circle>
         </Group>
 
-        {/* 1. Base — radial from center, muted purple */}
+        {/* 1. Base — radial, lightened so the sphere doesn't read dark.
+              Mid stop pushed to 72% (was 58%) so the light lilac dominates,
+              dark only at the extreme edge. */}
         <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
             c={vec(cx, cy)}
             r={radius}
-            colors={['#9a90b9', '#7b729f', '#5d5685']}
-            positions={[0, 0.58, 1]}
+            colors={['#a79cc4', '#9489b4', '#6d6695']}
+            positions={[0, 0.72, 1]}
           />
         </Circle>
 
-        {/* 2. Central white matte highlight — 50%/45%, 0.08 → transparent 40% */}
+        {/* 2. Central matte highlight — very light, just enough to suggest a soft
+              overhead light. Kept under 0.10 alpha. */}
         <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
-            c={vec(cx, cy - radius * 0.1)}
-            r={radius * 0.8}
-            colors={['rgba(255,255,255,0.08)', 'transparent']}
+            c={vec(cx, cy - radius * 0.15)}
+            r={radius * 0.85}
+            colors={['rgba(255,255,255,0.09)', 'transparent']}
             positions={[0, 1]}
           />
         </Circle>
 
-        {/* 3. Bottom-right faint mint — 68%/72%, 0.28, tight stop at 20% */}
+        {/* 3. Top-left peach glow — blur the layer so it reads as a diffuse
+              warm light instead of a solid blob. Big radius + gentle 3-stop
+              falloff. */}
         <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
-            c={vec(cx + radius * 0.36, cy + radius * 0.44)}
-            r={radius * 0.4}
-            colors={['rgba(190,255,220,0.28)', 'transparent']}
-            positions={[0, 1]}
+            c={vec(cx - radius * 0.32, cy - radius * 0.36)}
+            r={radius * 0.78}
+            colors={[
+              'rgba(255,190,175,0.42)',
+              'rgba(255,190,175,0.14)',
+              'transparent',
+            ]}
+            positions={[0, 0.45, 1]}
           />
+          <BlurMask blur={8} style="normal" />
         </Circle>
 
-        {/* 4. Top-left peach highlight — 35%/30%, 0.55, tight stop at 22% */}
+        {/* 4. Bottom-right mint glow — same treatment, even softer (lower alpha). */}
         <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
-            c={vec(cx - radius * 0.3, cy - radius * 0.4)}
-            r={radius * 0.42}
-            colors={['rgba(255,185,170,0.55)', 'transparent']}
-            positions={[0, 1]}
+            c={vec(cx + radius * 0.34, cy + radius * 0.4)}
+            r={radius * 0.78}
+            colors={[
+              'rgba(195,255,220,0.22)',
+              'rgba(195,255,220,0.08)',
+              'transparent',
+            ]}
+            positions={[0, 0.45, 1]}
           />
+          <BlurMask blur={10} style="normal" />
         </Circle>
 
-        {/* 5. Inset top-left soft light — CSS inset 12 14 18 rgba(255,255,255,0.10) */}
-        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.4}>
+        {/* 5. Soft inset light top-left — dialed back */}
+        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.3}>
           <RadialGradient
             c={vec(cx - radius * 0.55, cy - radius * 0.5)}
-            r={radius * 0.7}
-            colors={['rgba(255,255,255,0.22)', 'transparent']}
+            r={radius * 0.75}
+            colors={['rgba(255,255,255,0.18)', 'transparent']}
             positions={[0, 0.85]}
           />
         </Circle>
 
-        {/* 6. Inset bottom-right shadow — CSS inset -18 -22 30 rgba(0,0,0,0.18) */}
-        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.85}>
+        {/* 6. Soft inset shadow bottom-right — dialed back from 0.42 to 0.26
+              so the sphere keeps a matte 3D feel without looking heavy. */}
+        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.7}>
           <RadialGradient
-            c={vec(cx + radius * 0.55, cy + radius * 0.6)}
+            c={vec(cx + radius * 0.5, cy + radius * 0.55)}
             r={radius * 1.05}
-            colors={['transparent', 'rgba(0,0,0,0.42)']}
-            positions={[0.35, 1]}
+            colors={['transparent', 'rgba(0,0,0,0.26)']}
+            positions={[0.4, 1]}
           />
         </Circle>
 
-        {/* 7. Orbiting particles — kept soft so they don't break the matte finish */}
+        {/* 7. Orbiting particles */}
         <Group>
           {particleData.map((p, i) => (
             <Circle
