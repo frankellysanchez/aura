@@ -63,12 +63,12 @@ function ThemedShell() {
         <Stack.Screen name="reset-password" />
         <Stack.Screen name="quiz" />
         <Stack.Screen name="mood" />
-        <Stack.Screen name="journal/index" />
+        <Stack.Screen name="journal" />
         <Stack.Screen name="journal/new" />
         <Stack.Screen name="journal/[id]" />
         <Stack.Screen name="exercise/[id]" />
         <Stack.Screen name="exercise/play" />
-        <Stack.Screen name="settings/index" />
+        <Stack.Screen name="settings" />
         <Stack.Screen name="settings/edit-profile" />
         <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
         <Stack.Screen name="plans" />
