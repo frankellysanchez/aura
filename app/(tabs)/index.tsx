@@ -201,7 +201,7 @@ export default function HomeScreen() {
           <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.textMuted }}>Sugerido para ti</Text>
           <Text style={{ color: t.primary, fontFamily: fontFamily.sansMedium, fontSize: 12 }}>Ver todos →</Text>
         </Pressable>
-        <Pressable onPress={() => router.push('/exercise/4-7-8')}>
+        <Pressable onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: '4-7-8' } })}>
         <LinearGradient
           colors={[t.sageTint, t.coralTint]}
           start={{ x: 0, y: 0 }}

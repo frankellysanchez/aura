@@ -160,7 +160,7 @@ export default function PracticeScreen() {
         {filtered.map((e, i) => (
           <Pressable
             key={i}
-            onPress={() => router.push('/exercise/4-7-8')}
+            onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: '4-7-8' } })}
             style={{
               width: '48%',
               backgroundColor: t.surface,

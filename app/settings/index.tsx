@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -7,7 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 
-import { useTheme } from '@/src/theme/ThemeContext';
+import { useTheme, type ThemeMode } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 
 type Item = {
@@ -63,9 +63,16 @@ const GROUPS: Group[] = [
   },
 ];
 
+const THEME_LABEL: Record<ThemeMode, string> = {
+  system: 'Sistema',
+  light: 'Claro',
+  dark: 'Oscuro',
+};
+
 export default function SettingsScreen() {
-  const { t } = useTheme();
+  const { t, mode, setMode } = useTheme();
   const router = useRouter();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   // Build toggles state from initial values once
   const initialToggles: Record<string, boolean> = {};
@@ -128,22 +135,28 @@ export default function SettingsScreen() {
                 overflow: 'hidden',
               }}
             >
-              {g.items.map((it, i) => (
-                <Row
-                  key={it.id}
-                  item={it}
-                  isFirst={i === 0}
-                  toggleOn={toggles[it.id]}
-                  onToggle={() =>
-                    setToggles((prev) => ({ ...prev, [it.id]: !prev[it.id] }))
-                  }
-                  onPress={
-                    it.id === 'profile'
-                      ? () => router.push('/settings/edit-profile')
-                      : undefined
-                  }
-                />
-              ))}
+              {g.items.map((it, i) => {
+                const subOverride =
+                  it.id === 'theme' ? THEME_LABEL[mode] : undefined;
+                const onPress =
+                  it.id === 'profile'
+                    ? () => router.push('/settings/edit-profile')
+                    : it.id === 'theme'
+                      ? () => setAppearanceOpen(true)
+                      : undefined;
+                return (
+                  <Row
+                    key={it.id}
+                    item={{ ...it, sub: subOverride ?? it.sub }}
+                    isFirst={i === 0}
+                    toggleOn={toggles[it.id]}
+                    onToggle={() =>
+                      setToggles((prev) => ({ ...prev, [it.id]: !prev[it.id] }))
+                    }
+                    onPress={onPress}
+                  />
+                );
+              })}
             </View>
           </View>
         ))}
@@ -183,7 +196,152 @@ export default function SettingsScreen() {
           MiTerapia · v2.4.1
         </Text>
       </ScrollView>
+
+      <AppearanceSheet
+        visible={appearanceOpen}
+        current={mode}
+        onSelect={(m) => {
+          setMode(m);
+          setAppearanceOpen(false);
+        }}
+        onClose={() => setAppearanceOpen(false)}
+      />
     </View>
+  );
+}
+
+function AppearanceSheet({
+  visible,
+  current,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  current: ThemeMode;
+  onSelect: (m: ThemeMode) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTheme();
+  const options: { mode: ThemeMode; label: string; sub: string; icon: string }[] = [
+    { mode: 'system', label: 'Sistema', sub: 'Sigue el ajuste de tu teléfono', icon: '⚙' },
+    { mode: 'light', label: 'Claro', sub: 'Fondo crema cálido', icon: '☀' },
+    { mode: 'dark', label: 'Oscuro', sub: 'Fondo violeta profundo', icon: '☾' },
+  ];
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable
+          style={[
+            styles.sheet,
+            { backgroundColor: t.surface, borderColor: t.border },
+          ]}
+          onPress={(e) => e.stopPropagation()}
+        >
+          <View style={styles.sheetHandle} />
+          <Text
+            style={{
+              fontFamily: fontFamily.serifItalic,
+              fontSize: 22,
+              color: t.text,
+              textAlign: 'center',
+              marginBottom: 4,
+            }}
+          >
+            Apariencia
+          </Text>
+          <Text
+            style={{
+              fontFamily: fontFamily.sans,
+              fontSize: 13,
+              color: t.textMuted,
+              textAlign: 'center',
+              marginBottom: 18,
+            }}
+          >
+            Elige cómo se ve MiTerapia
+          </Text>
+
+          {options.map((opt) => {
+            const on = current === opt.mode;
+            return (
+              <Pressable
+                key={opt.mode}
+                onPress={() => onSelect(opt.mode)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 14,
+                  padding: 16,
+                  borderRadius: 16,
+                  backgroundColor: on ? t.primaryTint : 'transparent',
+                  borderWidth: 1.5,
+                  borderColor: on ? t.primary : t.border,
+                  marginBottom: 8,
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    backgroundColor: t.bgSubtle,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 16, color: t.text }}>{opt.icon}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontFamily: fontFamily.sansSemiBold,
+                      fontSize: 15,
+                      color: on ? t.primary : t.text,
+                    }}
+                  >
+                    {opt.label}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: fontFamily.sans,
+                      fontSize: 12,
+                      color: t.textMuted,
+                      marginTop: 2,
+                    }}
+                  >
+                    {opt.sub}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    borderWidth: 2,
+                    borderColor: on ? t.primary : t.borderStrong,
+                    backgroundColor: on ? t.primary : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {on && (
+                    <View
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: '#fff',
+                      }}
+                    />
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -304,5 +462,28 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowRadius: 3,
     elevation: 2,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 36,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(0,0,0,0.15)',
+    marginBottom: 16,
   },
 });
