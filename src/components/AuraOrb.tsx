@@ -112,15 +112,15 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
           </Circle>
         </Group>
 
-        {/* 1. Base — radial, lightened so the sphere doesn't read dark.
-              Mid stop pushed to 72% (was 58%) so the light lilac dominates,
-              dark only at the extreme edge. */}
+        {/* 1. Base — radial. Lightened again so the purple reads as a soft
+              pastel lavender rather than a mid-tone. Mid stop at 0.78 so the
+              lightest tone fills most of the sphere. */}
         <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
             c={vec(cx, cy)}
             r={radius}
-            colors={['#a79cc4', '#9489b4', '#6d6695']}
-            positions={[0, 0.72, 1]}
+            colors={['#c2b7dc', '#a89cc6', '#8b82ac']}
+            positions={[0, 0.78, 1]}
           />
         </Circle>
 
@@ -177,14 +177,14 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
           />
         </Circle>
 
-        {/* 6. Soft inset shadow bottom-right — dialed back from 0.42 to 0.26
-              so the sphere keeps a matte 3D feel without looking heavy. */}
-        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.7}>
+        {/* 6. Soft inset shadow bottom-right — lowered once more so the lighter
+              base stays luminous. */}
+        <Circle cx={cx} cy={cy} r={scaledRadius} opacity={0.55}>
           <RadialGradient
             c={vec(cx + radius * 0.5, cy + radius * 0.55)}
             r={radius * 1.05}
-            colors={['transparent', 'rgba(0,0,0,0.26)']}
-            positions={[0.4, 1]}
+            colors={['transparent', 'rgba(0,0,0,0.22)']}
+            positions={[0.45, 1]}
           />
         </Circle>
 
