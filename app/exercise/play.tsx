@@ -1,0 +1,270 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+
+import { useTheme } from '@/src/theme/ThemeContext';
+import { fontFamily } from '@/src/theme/typography';
+
+type Phase = 'inhale' | 'hold' | 'exhale';
+
+const DURATIONS: Record<Phase, number> = { inhale: 4, hold: 7, exhale: 8 };
+const LABELS: Record<Phase, string> = {
+  inhale: 'Inhala',
+  hold: 'Sostén',
+  exhale: 'Exhala',
+};
+const TOTAL_CYCLES = 8;
+const CYCLE_SECS = DURATIONS.inhale + DURATIONS.hold + DURATIONS.exhale;
+const TOTAL_SECS = TOTAL_CYCLES * CYCLE_SECS;
+
+export default function BreathingPlayerScreen() {
+  const { t } = useTheme();
+  const router = useRouter();
+  const [playing, setPlaying] = useState(true);
+  const [phase, setPhase] = useState<Phase>('inhale');
+  const [cycle, setCycle] = useState(1);
+  const [elapsed, setElapsed] = useState(0);
+
+  const scale = useSharedValue(0.55);
+  const phaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tickTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Animate the orb scale based on the current phase
+  useEffect(() => {
+    const target = phase === 'exhale' ? 0.55 : 1;
+    const duration = DURATIONS[phase] * 1000;
+    scale.value = withTiming(target, {
+      duration,
+      easing: Easing.bezier(0.45, 0, 0.55, 1),
+    });
+  }, [phase, scale]);
+
+  // Advance phases
+  useEffect(() => {
+    if (!playing) return;
+    phaseTimer.current = setTimeout(() => {
+      if (phase === 'inhale') setPhase('hold');
+      else if (phase === 'hold') setPhase('exhale');
+      else {
+        if (cycle >= TOTAL_CYCLES) {
+          router.back();
+          return;
+        }
+        setCycle((c) => c + 1);
+        setPhase('inhale');
+      }
+    }, DURATIONS[phase] * 1000);
+    return () => {
+      if (phaseTimer.current) clearTimeout(phaseTimer.current);
+    };
+  }, [phase, playing, cycle, router]);
+
+  // Elapsed timer
+  useEffect(() => {
+    if (!playing) return;
+    tickTimer.current = setInterval(() => {
+      setElapsed((e) => e + 0.1);
+    }, 100);
+    return () => {
+      if (tickTimer.current) clearInterval(tickTimer.current);
+    };
+  }, [playing]);
+
+  const animatedOrbStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+  const animatedRings = [280, 320, 360].map((_, i) =>
+    // each ring uses the same shared value — they scale in lockstep
+    animatedOrbStyle
+  );
+
+  const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+  const ss = String(Math.floor(elapsed % 60)).padStart(2, '0');
+  const tm = String(Math.floor(TOTAL_SECS / 60)).padStart(2, '0');
+  const ts = String(Math.floor(TOTAL_SECS % 60)).padStart(2, '0');
+
+  return (
+    <View style={{ flex: 1 }}>
+      <LinearGradient
+        colors={[t.primary + '44', 'transparent']}
+        locations={[0, 0.6]}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={['transparent', t.sage + '33']}
+        locations={[0.45, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: t.bgSubtle, zIndex: -1 }]} />
+
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => router.back()}
+          style={[
+            styles.topBtn,
+            { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: t.border },
+          ]}
+        >
+          <Text style={{ color: t.text, fontSize: 18 }}>✕</Text>
+        </Pressable>
+        <Text
+          style={{
+            fontFamily: fontFamily.mono,
+            fontSize: 11,
+            letterSpacing: 1.4,
+            color: t.textMuted,
+            textTransform: 'uppercase',
+          }}
+        >
+          Ciclo {cycle} / {TOTAL_CYCLES}
+        </Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <View style={styles.circleWrap}>
+        {[0, 1, 2].map((i) => (
+          <Animated.View
+            key={i}
+            style={[
+              styles.ring,
+              {
+                width: 280 + i * 40,
+                height: 280 + i * 40,
+                borderColor: t.primary + ['33', '22', '11'][i],
+              },
+              animatedRings[i],
+            ]}
+          />
+        ))}
+        <Animated.View style={[styles.mainCircleWrap, animatedOrbStyle]}>
+          <LinearGradient
+            colors={[t.primary, t.primary + 'CC']}
+            style={styles.mainCircle}
+            start={{ x: 0.3, y: 0.3 }}
+            end={{ x: 0.7, y: 0.7 }}
+          >
+            <View style={{ alignItems: 'center' }}>
+              <Text style={styles.phaseLabel}>{LABELS[phase]}</Text>
+              <Text style={styles.phaseSeconds}>{DURATIONS[phase]}s</Text>
+            </View>
+          </LinearGradient>
+        </Animated.View>
+      </View>
+
+      <View style={{ padding: 40, paddingBottom: 50 }}>
+        <Text
+          style={{
+            fontFamily: fontFamily.mono,
+            fontSize: 11,
+            color: t.textMuted,
+            letterSpacing: 1.4,
+            textAlign: 'center',
+          }}
+        >
+          {mm}:{ss} / {tm}:{ts}
+        </Text>
+        <View
+          style={[
+            styles.progressTrack,
+            { backgroundColor: t.borderStrong },
+          ]}
+        >
+          <LinearGradient
+            colors={[t.sage, t.primary]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              height: '100%',
+              width: `${(elapsed / TOTAL_SECS) * 100}%`,
+              borderRadius: 2,
+            }}
+          />
+        </View>
+        <Pressable
+          onPress={() => setPlaying((p) => !p)}
+          style={[styles.playBtn, { backgroundColor: t.text }]}
+        >
+          <Text style={{ color: t.bg, fontSize: 20, lineHeight: 20 }}>
+            {playing ? '⏸' : '▶'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    paddingTop: 62,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  topBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circleWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  ring: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderRadius: 500,
+  },
+  mainCircleWrap: {
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+  },
+  mainCircle: {
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phaseLabel: {
+    fontFamily: fontFamily.serifItalic,
+    fontSize: 36,
+    letterSpacing: -0.5,
+    color: '#fff',
+  },
+  phaseSeconds: {
+    fontFamily: fontFamily.mono,
+    fontSize: 12,
+    letterSpacing: 2,
+    marginTop: 8,
+    color: 'rgba(255,255,255,0.8)',
+  },
+  progressTrack: {
+    marginTop: 12,
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  playBtn: {
+    marginTop: 24,
+    alignSelf: 'center',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
