@@ -119,7 +119,7 @@ export default function ProfileScreen() {
             7 días gratis · $9.99/mes
           </Text>
           <Pressable
-            onPress={() => router.push('/plans')}
+            onPress={() => router.push('/paywall')}
             style={{
               marginTop: 14,
               alignSelf: 'flex-start',

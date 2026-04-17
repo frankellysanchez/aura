@@ -102,6 +102,7 @@ const GROUPS: Group[] = [
       { id: 'help', label: 'Centro de ayuda', icon: '?' },
       { id: 'feedback', label: 'Enviar comentarios', icon: '💌' },
       { id: 'tos', label: 'Términos y privacidad', icon: '📄' },
+      { id: 'states', label: 'Vista previa de estados', sub: 'Preview de empty/loading/error', icon: '◇' },
     ],
   },
 ];
@@ -187,9 +188,11 @@ export default function SettingsScreen() {
                     ? () => router.push('/settings/edit-profile')
                     : it.id === 'theme'
                       ? () => setAppearanceOpen(true)
-                      : mock
-                        ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
-                        : undefined;
+                      : it.id === 'states'
+                        ? () => router.push('/states-demo')
+                        : mock
+                          ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
+                          : undefined;
                 return (
                   <Row
                     key={it.id}

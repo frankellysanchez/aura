@@ -71,10 +71,10 @@ function ThemedShell() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="settings/edit-profile" />
         <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="plans" />
         <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />
         <Stack.Screen name="achievements" />
         <Stack.Screen name="goals" />
+        <Stack.Screen name="states-demo" />
         <Stack.Screen name="(tabs)" />
       </Stack>
       <StatusBar style={dark ? 'light' : 'dark'} />
