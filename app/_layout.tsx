@@ -69,6 +69,8 @@ function ThemedShell() {
         <Stack.Screen name="exercise/play" />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/edit-profile" />
+        <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plans" />
         <Stack.Screen name="(tabs)" />
       </Stack>
       <StatusBar style={dark ? 'light' : 'dark'} />
