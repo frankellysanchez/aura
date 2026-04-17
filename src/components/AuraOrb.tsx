@@ -50,12 +50,15 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
   const haloRadius = useDerivedValue(() => radius * 1.5 * scale.value);
   const haloOpacity = useDerivedValue(() => 0.25 + glow.value * 0.2);
 
-  const particleRadius = 5;
+  const particleRadius = 6;
+  // Raised alphas on the lilac and mint particles — on a lila-muted base
+  // they were blending into the sphere. Lilac saturated toward blue/violet
+  // so it stands out against the purple base; mint saturated toward teal.
   const particleColors = [
-    'rgba(255,255,255,0.5)',
-    'rgba(255,185,170,0.7)',
-    'rgba(170,160,220,0.5)',
-    'rgba(190,255,220,0.45)',
+    'rgba(255,255,255,0.85)',  // soft white
+    'rgba(255,175,155,0.9)',   // peach
+    'rgba(210,185,255,0.85)',  // lilac — more saturated, reads against the purple base
+    'rgba(175,245,205,0.85)',  // mint — stronger so it doesn't wash out
   ];
   const particles = useMemo(() => [0, 1, 2, 3], []);
   const particleData = particles.map((i) => {
@@ -69,7 +72,9 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
       const r = size * 0.68 + Math.sin(tick.value * 0.5 + i) * 8;
       return cy + Math.sin(angle) * r;
     });
-    const op = useDerivedValue(() => 0.45 + 0.2 * Math.sin(tick.value + i));
+    // Keep a gentle pulse but never fade below 0.55 — before the valley
+    // dipped to ~0.25 and made them disappear half the cycle.
+    const op = useDerivedValue(() => 0.75 + 0.2 * Math.sin(tick.value + i));
     return { cxP, cyP, op, color: particleColors[i] };
   });
 
@@ -194,7 +199,7 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
               color={p.color}
               opacity={p.op}
             >
-              <BlurMask blur={3} style="solid" />
+              <BlurMask blur={2} style="solid" />
             </Circle>
           ))}
         </Group>
