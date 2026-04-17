@@ -65,6 +65,7 @@ function ThemedShell() {
         <Stack.Screen name="mood" />
         <Stack.Screen name="journal/index" />
         <Stack.Screen name="journal/new" />
+        <Stack.Screen name="journal/[id]" />
         <Stack.Screen name="exercise/[id]" />
         <Stack.Screen name="exercise/play" />
         <Stack.Screen name="settings/index" />

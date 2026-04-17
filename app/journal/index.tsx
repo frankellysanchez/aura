@@ -34,7 +34,17 @@ export default function JournalTimelineScreen() {
         <Header />
         <View style={{ paddingHorizontal: 24 }}>
           {entries.map((e, i) => (
-            <EntryRow key={e.id} entry={e} isFirst={i === 0} />
+            <EntryRow
+              key={e.id}
+              entry={e}
+              isFirst={i === 0}
+              onPress={() =>
+                router.push({
+                  pathname: '/journal/[id]',
+                  params: { id: String(e.id) },
+                })
+              }
+            />
           ))}
         </View>
       </ScrollView>
@@ -120,13 +130,16 @@ function Stat({ value, label }: { value: string; label: string }) {
 function EntryRow({
   entry,
   isFirst,
+  onPress,
 }: {
   entry: JournalEntry;
   isFirst: boolean;
+  onPress: () => void;
 }) {
   const { t } = useTheme();
   return (
     <Pressable
+      onPress={onPress}
       style={[
         styles.row,
         !isFirst && { borderTopColor: t.border, borderTopWidth: 1 },
