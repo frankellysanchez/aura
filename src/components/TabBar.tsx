@@ -1,6 +1,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MotiView } from 'moti';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -62,51 +67,82 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           };
 
           return (
-            <Pressable
+            <TabButton
               key={route.key}
+              label={meta.label}
+              icon={meta.icon}
+              isFocused={isFocused}
               onPress={onPress}
-              style={styles.tabBtn}
-            >
-              <MotiView
-                animate={{
-                  backgroundColor: isFocused ? t.primary : 'transparent',
-                }}
-                transition={{ type: 'timing', duration: 200 }}
-                style={[styles.tabInner]}
-              >
-                <Text
-                  style={{
-                    color: isFocused ? '#fff' : t.textMuted,
-                    fontSize: 18,
-                    fontFamily: fontFamily.sansMedium,
-                  }}
-                >
-                  {meta.icon}
-                </Text>
-                {isFocused && (
-                  <MotiView
-                    from={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ type: 'timing', duration: 300 }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: fontFamily.sansSemiBold,
-                        fontSize: 9,
-                        letterSpacing: 0.3,
-                        color: '#fff',
-                      }}
-                    >
-                      {meta.label}
-                    </Text>
-                  </MotiView>
-                )}
-              </MotiView>
-            </Pressable>
+            />
           );
         })}
       </View>
     </View>
+  );
+}
+
+function TabButton({
+  label,
+  icon,
+  isFocused,
+  onPress,
+}: {
+  label: string;
+  icon: string;
+  isFocused: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useTheme();
+  const progress = useSharedValue(isFocused ? 1 : 0);
+
+  // Animate whenever focus changes. Re-assigning the target drives withTiming.
+  progress.value = withTiming(isFocused ? 1 : 0, { duration: 200 });
+
+  const pillStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      ['rgba(0,0,0,0)', t.primary]
+    ),
+  }));
+
+  const iconStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(
+      progress.value,
+      [0, 1],
+      [t.textMuted, '#ffffff']
+    ),
+  }));
+
+  return (
+    <Pressable onPress={onPress} style={styles.tabBtn}>
+      <Animated.View style={[styles.tabInner, pillStyle]}>
+        <Animated.Text
+          style={[
+            {
+              fontSize: 18,
+              fontFamily: fontFamily.sansMedium,
+            },
+            iconStyle,
+          ]}
+        >
+          {icon}
+        </Animated.Text>
+        {isFocused && (
+          <Text
+            style={{
+              fontFamily: fontFamily.sansSemiBold,
+              fontSize: 9,
+              letterSpacing: 0.3,
+              color: '#fff',
+              marginTop: 2,
+            }}
+          >
+            {label}
+          </Text>
+        )}
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -137,6 +173,5 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 0,
   },
 });
