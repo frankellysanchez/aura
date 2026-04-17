@@ -1,6 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, {
   Circle as SvgCircle,
   Defs,
@@ -212,28 +218,8 @@ export function SlideVisual({
   // practice
   return (
     <View style={{ width: 260, height: 260, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View
-        style={{
-          width: 180,
-          height: 180,
-          borderRadius: 90,
-          borderWidth: 1.5,
-          borderColor: t.primary + '55',
-          borderStyle: 'dashed',
-          position: 'absolute',
-        }}
-      />
-      <Animated.View
-        style={{
-          width: 140,
-          height: 140,
-          borderRadius: 70,
-          borderWidth: 1.5,
-          borderColor: t.sage + '77',
-          borderStyle: 'dashed',
-          position: 'absolute',
-        }}
-      />
+      <RotatingRing size={180} color={t.primary + '55'} durationMs={25000} direction="cw" />
+      <RotatingRing size={140} color={t.sage + '77'} durationMs={18000} direction="ccw" />
       <View style={{ transform: [{ translateY: p(4) }] }}>
         <AuraOrb size={100} intensity={1.6} />
       </View>
@@ -285,5 +271,53 @@ export function SlideVisual({
         </View>
       </View>
     </View>
+  );
+}
+
+/**
+ * Dashed ring that rotates continuously. Uses Reanimated's withRepeat so the
+ * animation runs on the UI thread and doesn't block during scroll.
+ */
+function RotatingRing({
+  size,
+  color,
+  durationMs,
+  direction,
+}: {
+  size: number;
+  color: string;
+  durationMs: number;
+  direction: 'cw' | 'ccw';
+}) {
+  const rot = useSharedValue(0);
+
+  useEffect(() => {
+    const target = direction === 'cw' ? 360 : -360;
+    rot.value = withRepeat(
+      withTiming(target, { duration: durationMs, easing: Easing.linear }),
+      -1,
+      false
+    );
+  }, [rot, durationMs, direction]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rot.value}deg` }],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderWidth: 1.5,
+          borderColor: color,
+          borderStyle: 'dashed',
+          position: 'absolute',
+        },
+        animatedStyle,
+      ]}
+    />
   );
 }

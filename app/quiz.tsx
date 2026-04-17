@@ -1,6 +1,17 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import React, { useState } from 'react';
+import {
+  Dimensions,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { MotiView } from 'moti';
 import { Easing } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
@@ -11,6 +22,8 @@ import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
+const H_PADDING = 24;
+const GRID_GAP = 10;
 
 type Tone = 'primary' | 'sage' | 'coral';
 type Option = { key: string; label: string; emoji: string; tone: Tone };
@@ -82,6 +95,7 @@ export default function QuizScreen() {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
   const [direction, setDirection] = useState<1 | -1>(1);
+  const screenWidth = Dimensions.get('window').width;
 
   const current = QUIZ_STEPS[step];
   const picked = answers[step] ?? (current.multi ? [] : null);
@@ -135,8 +149,9 @@ export default function QuizScreen() {
     width: `${progressShared.value}%`,
   }));
 
-  const gridCols = current.opts.length > 4 ? 2 : 1;
-  const itemHeight = current.opts.length > 4 ? 92 : 64;
+  const is2Col = current.opts.length > 4;
+  // width for a 2-col option, computed from actual screen width so it works on any phone
+  const colWidth = (screenWidth - H_PADDING * 2 - GRID_GAP) / 2;
 
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
@@ -149,7 +164,7 @@ export default function QuizScreen() {
             { backgroundColor: t.surface, borderColor: t.border },
           ]}
         >
-          <Text style={{ color: t.text, fontSize: 18 }}>‹</Text>
+          <Text style={{ color: t.text, fontSize: 18, lineHeight: 18 }}>‹</Text>
         </Pressable>
         <View style={[styles.progressTrack, { backgroundColor: t.borderStrong }]}>
           <Animated.View style={[styles.progressFill, progressStyle]}>
@@ -184,11 +199,12 @@ export default function QuizScreen() {
         style={{ flex: 1 }}
       >
         <Text
+          numberOfLines={2}
           style={{
             fontFamily: fontFamily.serifItalic,
-            fontSize: 30,
-            lineHeight: 33,
-            letterSpacing: -0.6,
+            fontSize: 28,
+            lineHeight: 32,
+            letterSpacing: -0.5,
             color: t.text,
           }}
         >
@@ -199,24 +215,23 @@ export default function QuizScreen() {
             fontFamily: fontFamily.sans,
             fontSize: 13,
             color: t.textMuted,
-            marginTop: 10,
-            marginBottom: 28,
+            marginTop: 8,
+            marginBottom: 20,
           }}
         >
           {current.hint}
         </Text>
 
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap: 10,
-          }}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.optionsList}
         >
           {current.opts.map((o, i) => {
             const isPicked = current.multi
               ? (picked as string[]).includes(o.key)
               : picked === o.key;
+            const rowIndex = Math.floor(i / 2);
+
             return (
               <MotiView
                 key={o.key}
@@ -229,22 +244,31 @@ export default function QuizScreen() {
                   delay: i * 50,
                 }}
                 style={{
-                  width: gridCols === 2 ? '48.5%' : '100%',
+                  width: is2Col ? colWidth : '100%',
+                  marginRight: is2Col && i % 2 === 0 ? GRID_GAP : 0,
+                  marginBottom: is2Col
+                    ? rowIndex === Math.floor((current.opts.length - 1) / 2)
+                      ? 0
+                      : GRID_GAP
+                    : i === current.opts.length - 1
+                      ? 0
+                      : GRID_GAP,
                 }}
               >
                 <Pressable
                   onPress={() => toggle(o.key)}
                   style={{
-                    height: itemHeight,
+                    minHeight: is2Col ? 88 : 64,
                     borderRadius: 18,
                     backgroundColor: isPicked ? toneTint[o.tone] : t.surface,
                     borderWidth: 1.5,
                     borderColor: isPicked ? toneColor[o.tone] : t.border,
-                    flexDirection: gridCols === 2 ? 'column' : 'row',
+                    flexDirection: is2Col ? 'column' : 'row',
                     alignItems: 'center',
-                    justifyContent: gridCols === 2 ? 'center' : 'flex-start',
-                    gap: gridCols === 2 ? 6 : 14,
-                    paddingHorizontal: gridCols === 2 ? 10 : 18,
+                    justifyContent: 'center',
+                    gap: is2Col ? 6 : 14,
+                    paddingVertical: is2Col ? 10 : 14,
+                    paddingHorizontal: is2Col ? 10 : 18,
                     position: 'relative',
                     shadowColor: isPicked ? toneColor[o.tone] : 'transparent',
                     shadowOffset: { width: 0, height: 4 },
@@ -253,12 +277,15 @@ export default function QuizScreen() {
                     elevation: isPicked ? 2 : 0,
                   }}
                 >
-                  <Text style={{ fontSize: gridCols === 2 ? 22 : 20 }}>{o.emoji}</Text>
+                  <Text style={{ fontSize: is2Col ? 22 : 20 }}>{o.emoji}</Text>
                   <Text
+                    numberOfLines={1}
                     style={{
                       fontFamily: fontFamily.sansMedium,
-                      fontSize: 15,
+                      fontSize: is2Col ? 13 : 15,
                       color: isPicked ? toneColor[o.tone] : t.text,
+                      textAlign: 'center',
+                      flexShrink: 1,
                     }}
                   >
                     {o.label}
@@ -284,10 +311,10 @@ export default function QuizScreen() {
               </MotiView>
             );
           })}
-        </View>
+        </ScrollView>
       </MotiView>
 
-      <View style={{ marginTop: 20 }}>
+      <View style={{ marginTop: 16 }}>
         <Button disabled={!canContinue} onPress={next}>
           {step === QUIZ_STEPS.length - 1 ? 'Finalizar' : 'Siguiente'}
         </Button>
@@ -299,16 +326,16 @@ export default function QuizScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingHorizontal: 28,
-    paddingTop: 70,
-    paddingBottom: 32,
+    paddingHorizontal: H_PADDING,
+    paddingTop: 60,
+    paddingBottom: 28,
     overflow: 'hidden',
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 28,
+    marginBottom: 24,
   },
   backBtn: {
     width: 40,
@@ -327,5 +354,10 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     borderRadius: 3,
+  },
+  optionsList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingBottom: 8,
   },
 });

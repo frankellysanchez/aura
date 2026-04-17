@@ -101,33 +101,94 @@ export default function HomeScreen() {
         </View>
       </MotiView>
 
-      <MotiView {...slideIn(250)} style={{ paddingHorizontal: 20, marginTop: 14 }}>
+      <MotiView {...slideIn(250)} style={{ paddingHorizontal: 16, marginTop: 14 }}>
         <View
           style={[
-            styles.card,
-            { backgroundColor: t.surface, borderColor: t.border, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, overflow: 'hidden' },
+            {
+              backgroundColor: t.surface,
+              borderColor: t.border,
+              borderWidth: 1,
+              borderRadius: 20,
+              padding: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              overflow: 'hidden',
+            },
             shadow,
           ]}
         >
-          <View style={{ flexShrink: 0 }}>
-            <AuraOrb size={54} intensity={1} speed={0.8} />
+          {/* orb 56×56, clipped so the canvas halo doesn't dominate the card */}
+          <View
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              overflow: 'hidden',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              marginRight: 14,
+            }}
+          >
+            <AuraOrb size={56} intensity={1} speed={0.8} />
           </View>
-          <View style={{ flex: 1 }}>
+
+          {/* central text column */}
+          <View style={{ flex: 1, marginRight: 12, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.sage }} />
-              <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1.2, color: t.sage, textTransform: 'uppercase' }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: fontFamily.mono,
+                  fontSize: 10,
+                  letterSpacing: 1.5,
+                  color: t.sage,
+                  textTransform: 'uppercase',
+                  flexShrink: 1,
+                }}
+              >
                 Aura está disponible
               </Text>
             </View>
-            <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 18, color: t.text, letterSpacing: -0.3 }}>
+            <Text
+              numberOfLines={2}
+              style={{
+                fontFamily: fontFamily.serifItalic,
+                fontSize: 17,
+                lineHeight: 20.4,
+                color: t.text,
+                letterSpacing: -0.3,
+              }}
+            >
               Continúa tu conversación
             </Text>
-            <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted, marginTop: 4 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: fontFamily.sans,
+                fontSize: 12,
+                color: t.textMuted,
+                marginTop: 4,
+              }}
+            >
               Último mensaje hace 2 días
             </Text>
           </View>
-          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: '#fff', fontSize: 16 }}>→</Text>
+
+          {/* arrow button */}
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: t.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Text style={{ color: '#fff', fontSize: 16, lineHeight: 16 }}>→</Text>
           </View>
         </View>
       </MotiView>
