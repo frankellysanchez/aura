@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -10,6 +10,10 @@ import { fontFamily } from '@/src/theme/typography';
 import { useProfile } from '@/src/features/profile/useProfile';
 import { useCurrentUser } from '@/src/lib/auth';
 import { useJournalEntries } from '@/src/features/journal/useJournalEntries';
+import { useUserStats } from '@/src/features/stats/useUserStats';
+import { useGoals } from '@/src/features/goals/useGoals';
+import { useAchievements } from '@/src/features/achievements/useAchievements';
+import { useSignOut } from '@/src/features/auth/useSignOut';
 
 type MenuItem = {
   key: string;
@@ -25,10 +29,28 @@ export default function ProfileScreen() {
   const user = useCurrentUser();
   const { data: profile } = useProfile();
   const { data: journalEntries = [] } = useJournalEntries();
+  const { data: stats } = useUserStats();
+  const { data: goals = [] } = useGoals();
+  const { data: achievements } = useAchievements();
+  const { signOut, loading: signingOut } = useSignOut();
 
   const journalCount = journalEntries.length;
+  const activeDays = stats?.month.activeDays ?? 0;
+  const activeGoals = goals.length;
+  const unlockedAchievements = achievements?.filter((a) => a.unlocked).length ?? 0;
+  const totalAchievements = achievements?.length ?? 0;
+
   const items: MenuItem[] = [
-    { key: 'progress', label: 'Mi progreso', icon: '📊', desc: '14 días activo', href: '/(tabs)/progress' },
+    {
+      key: 'progress',
+      label: 'Mi progreso',
+      icon: '📊',
+      desc:
+        activeDays === 0
+          ? 'Sin actividad este mes'
+          : `${activeDays} ${activeDays === 1 ? 'día' : 'días'} activo este mes`,
+      href: '/(tabs)/progress',
+    },
     {
       key: 'journal',
       label: 'Mi diario',
@@ -36,11 +58,53 @@ export default function ProfileScreen() {
       desc: journalCount === 1 ? '1 entrada' : `${journalCount} entradas`,
       href: '/journal',
     },
-    { key: 'goals', label: 'Mis metas', icon: '🎯', desc: '2 activas', href: '/goals' },
-    { key: 'achievements', label: 'Logros', icon: '🏆', desc: '3 de 12', href: '/achievements' },
+    {
+      key: 'goals',
+      label: 'Mis metas',
+      icon: '🎯',
+      desc:
+        activeGoals === 0
+          ? 'Crea tu primera meta'
+          : `${activeGoals} ${activeGoals === 1 ? 'activa' : 'activas'}`,
+      href: '/goals',
+    },
+    {
+      key: 'achievements',
+      label: 'Logros',
+      icon: '🏆',
+      desc: totalAchievements
+        ? `${unlockedAchievements} de ${totalAchievements}`
+        : null,
+      href: '/achievements',
+    },
     { key: 'settings', label: 'Configuración', icon: '⚙️', desc: null, href: '/settings' },
     { key: 'help', label: 'Ayuda y soporte', icon: '💬', desc: null },
   ];
+
+  const onHelpPress = () => {
+    Alert.alert(
+      'Ayuda y soporte',
+      'Escríbenos a soporte@miterapia.ai y te respondemos en 24 horas.',
+      [{ text: 'Entendido' }]
+    );
+  };
+
+  const onSignOut = () => {
+    Alert.alert(
+      'Cerrar sesión',
+      '¿Seguro que quieres salir?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Salir',
+          style: 'destructive',
+          onPress: () => {
+            signOut().catch(() => {});
+          },
+        },
+      ]
+    );
+  };
 
   const rawName = profile?.name?.trim();
   const email = user?.email ?? '';
@@ -186,7 +250,13 @@ export default function ProfileScreen() {
           {items.map((item, i) => (
             <Pressable
               key={item.key}
-              onPress={item.href ? () => router.push(item.href!) : undefined}
+              onPress={
+                item.href
+                  ? () => router.push(item.href!)
+                  : item.key === 'help'
+                    ? onHelpPress
+                    : undefined
+              }
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -266,9 +336,17 @@ export default function ProfileScreen() {
       </View>
 
       <View style={{ paddingHorizontal: 20, paddingTop: 14, alignItems: 'center' }}>
-        <Pressable>
-          <Text style={{ fontFamily: fontFamily.sans, fontSize: 13, color: t.textMuted, padding: 10 }}>
-            Cerrar sesión
+        <Pressable onPress={onSignOut} disabled={signingOut}>
+          <Text
+            style={{
+              fontFamily: fontFamily.sans,
+              fontSize: 13,
+              color: t.textMuted,
+              padding: 10,
+              opacity: signingOut ? 0.5 : 1,
+            }}
+          >
+            {signingOut ? 'Cerrando…' : 'Cerrar sesión'}
           </Text>
         </Pressable>
       </View>
