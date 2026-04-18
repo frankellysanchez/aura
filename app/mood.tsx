@@ -45,6 +45,15 @@ const FACTORS: Factor[] = [
 const MAX_FACTORS = 4;
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 
+// Factor grid: 3 columns. Computing the tile width in px keeps the grid
+// truly 3-per-row on every device — percentages combined with `gap` blow
+// past 100% on sub-412px phones and kick items onto a second row.
+const FACTOR_GRID_GAP = 10;
+const FACTOR_GRID_PADDING = 24;
+const FACTOR_TILE_W = Math.floor(
+  (Dimensions.get('window').width - FACTOR_GRID_PADDING * 2 - FACTOR_GRID_GAP * 2) / 3
+);
+
 export default function MoodScreen() {
   const { t } = useTheme();
   const router = useRouter();
@@ -390,7 +399,8 @@ function Step2({
           marginTop: 24,
           flexDirection: 'row',
           flexWrap: 'wrap',
-          gap: 10,
+          gap: FACTOR_GRID_GAP,
+          justifyContent: 'center',
         }}
       >
         {FACTORS.map((f) => {
@@ -400,7 +410,7 @@ function Step2({
               key={f.k}
               onPress={() => onToggle(f.k)}
               style={{
-                width: '31.5%',
+                width: FACTOR_TILE_W,
                 aspectRatio: 1,
                 borderRadius: 18,
                 backgroundColor: on ? t.primaryTint : t.surface,
