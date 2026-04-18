@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,7 +14,6 @@ import {
 import Animated, {
   useAnimatedKeyboard,
   useAnimatedStyle,
-  withTiming,
 } from 'react-native-reanimated';
 import { MotiView } from 'moti';
 
@@ -48,17 +48,17 @@ export default function ChatScreen() {
   const [input, setInput] = useState('');
   const scrollRef = useRef<ScrollView>(null);
 
-  // Live keyboard from reanimated. We trigger the padding animation on
-  // keyboard.state (OPENING/CLOSING fires at the *start* of the OS
-  // animation) so the input rides with the keyboard instead of snapping
-  // at the end. 1 = opening, 2 = open.
+  // Live keyboard height from reanimated. Drive the tab-bar clearance
+  // directly off the keyboard frame so the input rides 1:1 with the OS
+  // animation instead of fighting it with a withTiming step.
+  //   h = 0     → paddingBottom = 120 (clear the tab bar)
+  //   h = 60+   → paddingBottom = 12  (input rests on the keyboard)
+  // Anything between interpolates smoothly during the rise/fall.
   const keyboard = useAnimatedKeyboard();
   const inputWrapStyle = useAnimatedStyle(() => {
-    const state = keyboard.state.value;
-    const compact = state === 1 || state === 2;
-    return {
-      paddingBottom: withTiming(compact ? 12 : 120, { duration: 220 }),
-    };
+    const h = keyboard.height.value;
+    const factor = Math.min(1, h / 60);
+    return { paddingBottom: 120 - factor * 108 };
   });
 
   // Merge server messages with the optimistic user one (if still in flight)
@@ -83,6 +83,17 @@ export default function ChatScreen() {
     );
     return () => clearTimeout(id);
   }, [displayMessages.length, sending]);
+
+  // Re-anchor the conversation to the bottom every time the keyboard comes
+  // up. Without this the ScrollView keeps its previous scroll offset while
+  // its visible height shrinks, so the last message ends up hidden behind
+  // the chips + input.
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
+    return () => show.remove();
+  }, []);
 
   async function sendText(text: string) {
     const trimmed = text.trim();
