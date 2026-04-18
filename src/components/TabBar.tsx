@@ -18,7 +18,14 @@ import { fontFamily } from '@/src/theme/typography';
 const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
 
 type IonName = React.ComponentProps<typeof Ionicons>['name'];
-type TabMeta = { label: string; icon?: string; ion?: IonName };
+type TabMeta = {
+  label: string;
+  icon?: string;
+  ion?: IonName;
+  /** Per-tab optical override — some glyphs render smaller than their
+   *  pt size suggests (e.g. ∿). */
+  iconSize?: number;
+};
 
 // Unicode glyphs keep the minimalist aesthetic; profile uses a vector
 // outline because no single Unicode char reads cleanly as "person".
@@ -26,7 +33,7 @@ const TAB_META: Record<string, TabMeta> = {
   index: { label: 'Inicio', icon: '⌂' },
   chat: { label: 'Aura', icon: '◎' },
   practice: { label: 'Práctica', icon: '⊙' },
-  progress: { label: 'Progreso', icon: '∿' },
+  progress: { label: 'Progreso', icon: '∿', iconSize: 28 },
   profile: { label: 'Perfil', ion: 'person-outline' },
 };
 
@@ -82,6 +89,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               label={meta.label}
               icon={meta.icon}
               ion={meta.ion}
+              iconSize={meta.iconSize}
               isFocused={isFocused}
               onPress={onPress}
             />
@@ -96,12 +104,14 @@ function TabButton({
   label,
   icon,
   ion,
+  iconSize,
   isFocused,
   onPress,
 }: {
   label: string;
   icon?: string;
   ion?: IonName;
+  iconSize?: number;
   isFocused: boolean;
   onPress: () => void;
 }) {
@@ -131,12 +141,12 @@ function TabButton({
     <Pressable onPress={onPress} style={styles.tabBtn}>
       <Animated.View style={[styles.tabInner, pillStyle]}>
         {ion ? (
-          <AnimatedIonicons name={ion} size={20} style={iconStyle} />
+          <AnimatedIonicons name={ion} size={iconSize ?? 20} style={iconStyle} />
         ) : (
           <Animated.Text
             style={[
               {
-                fontSize: 22,
+                fontSize: iconSize ?? 22,
                 fontFamily: fontFamily.sansMedium,
               },
               iconStyle,
