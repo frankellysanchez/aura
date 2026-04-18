@@ -283,6 +283,18 @@ export default function ProgressScreen() {
           </Text>
         </View>
         <View style={{ backgroundColor: t.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: t.border }}>
+          <Text
+            style={{
+              fontFamily: fontFamily.sans,
+              fontSize: 11,
+              color: t.textMuted,
+              marginBottom: 12,
+              lineHeight: 16,
+            }}
+          >
+            El tono de cada día refleja tu mood promedio del check-in diario.
+            Más oscuro = mood más alto.
+          </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {heatmap.map((d, i) => {
               const intensity = d.value / MOOD_SCALE_MAX; // 0 → 1
@@ -317,13 +329,13 @@ export default function ProgressScreen() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
             <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: t.textSubtle, letterSpacing: 0.8, textTransform: 'uppercase' }}>
-              Menos
+              Bajo
             </Text>
             {[t.surfaceSubtle, t.primary + '33', t.primary + '66', t.primary + '99', t.primary].map((c, i) => (
               <View key={i} style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: c }} />
             ))}
             <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: t.textSubtle, letterSpacing: 0.8, textTransform: 'uppercase' }}>
-              Más
+              Alto
             </Text>
           </View>
         </View>
