@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,6 +10,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, {
+  useAnimatedKeyboard,
+  useAnimatedStyle,
+  withTiming,
+} from 'react-native-reanimated';
 import { MotiView } from 'moti';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
@@ -42,24 +46,20 @@ export default function ChatScreen() {
   // immediately without waiting for the edge function to come back.
   const [pendingUser, setPendingUser] = useState<string | null>(null);
   const [input, setInput] = useState('');
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
-  // When the keyboard is up we drop the tab-bar clearance so the input sits
-  // right on top of it; otherwise keep 100px so it doesn't fall behind the
-  // bottom tab bar.
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () =>
-      setKeyboardVisible(true)
-    );
-    const hide = Keyboard.addListener('keyboardDidHide', () =>
-      setKeyboardVisible(false)
-    );
-    return () => {
-      show.remove();
-      hide.remove();
+  // Live keyboard from reanimated. We trigger the padding animation on
+  // keyboard.state (OPENING/CLOSING fires at the *start* of the OS
+  // animation) so the input rides with the keyboard instead of snapping
+  // at the end. 1 = opening, 2 = open.
+  const keyboard = useAnimatedKeyboard();
+  const inputWrapStyle = useAnimatedStyle(() => {
+    const state = keyboard.state.value;
+    const compact = state === 1 || state === 2;
+    return {
+      paddingBottom: withTiming(compact ? 12 : 100, { duration: 220 }),
     };
-  }, []);
+  });
 
   // Merge server messages with the optimistic user one (if still in flight)
   const displayMessages = useMemo(() => {
@@ -331,12 +331,11 @@ export default function ChatScreen() {
       </ScrollView>
 
       {/* input */}
-      <View
-        style={{
-          paddingHorizontal: 16,
-          paddingBottom: keyboardVisible ? 12 : 100,
-          paddingTop: 8,
-        }}
+      <Animated.View
+        style={[
+          { paddingHorizontal: 16, paddingTop: 8 },
+          inputWrapStyle,
+        ]}
       >
         <View
           style={{
@@ -381,7 +380,7 @@ export default function ChatScreen() {
             <Text style={{ color: input.trim() && !sending ? '#fff' : t.textMuted, fontSize: 16 }}>➤</Text>
           </Pressable>
         </View>
-      </View>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }
