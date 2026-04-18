@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import {
+  ACHIEVEMENT_DEFS,
   useAchievements,
   type ComputedAchievement,
 } from '@/src/features/achievements/useAchievements';
@@ -18,6 +19,9 @@ export default function AchievementsScreen() {
   const unlocked = all.filter((a) => a.unlocked);
   const inProgress = all.filter((a) => !a.unlocked && a.progress > 0);
   const locked = all.filter((a) => !a.unlocked && a.progress === 0);
+  // Use the static catalog as the denominator while stats are still loading
+  // so the hero reads '0 de 8' instead of '0 de 0'.
+  const totalCount = all.length || ACHIEVEMENT_DEFS.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -71,7 +75,7 @@ export default function AchievementsScreen() {
             }}
           >
             {unlocked.length}{' '}
-            <Text style={{ color: t.textSubtle }}>de {all.length}</Text>
+            <Text style={{ color: t.textSubtle }}>de {totalCount}</Text>
           </Text>
           <Text
             style={{

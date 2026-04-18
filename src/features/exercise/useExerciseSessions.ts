@@ -15,7 +15,9 @@ export function useExerciseSessions(limit = 50) {
       if (!user) return [];
       const { data, error } = await supabase
         .from('exercise_sessions')
-        .select('*')
+        .select(
+          'id, user_id, exercise_id, cycles_completed, duration_seconds, completed_at'
+        )
         .order('completed_at', { ascending: false })
         .limit(limit);
       if (error) throw error;

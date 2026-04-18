@@ -34,7 +34,7 @@ export function useMoodCheckins(limit = 30) {
       if (!user) return [];
       const { data, error } = await supabase
         .from('mood_checkins')
-        .select('*')
+        .select('id, user_id, value, emotions, factors, note, created_at')
         .order('created_at', { ascending: false })
         .limit(limit);
       if (error) throw error;
@@ -54,7 +54,7 @@ export function useTodayMoodCheckin() {
       const { startIso, endIso } = sdTodayBoundsUTC();
       const { data, error } = await supabase
         .from('mood_checkins')
-        .select('*')
+        .select('id, user_id, value, emotions, factors, note, created_at')
         .gte('created_at', startIso)
         .lte('created_at', endIso)
         .order('created_at', { ascending: false })

@@ -12,7 +12,7 @@ export function useMessages(conversationId: string | undefined) {
       if (!conversationId) return [];
       const { data, error } = await supabase
         .from('messages')
-        .select('*')
+        .select('id, conversation_id, role, content, created_at')
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true })
         .limit(200);

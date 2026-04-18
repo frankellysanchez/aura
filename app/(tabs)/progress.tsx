@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { Skeleton } from '@/src/components/Skeleton';
 import { useUserStats } from '@/src/features/stats/useUserStats';
 import { useAuraInsight } from '@/src/features/stats/useAuraInsight';
 
@@ -41,8 +42,9 @@ function todayDowIndex(): number {
 
 export default function ProgressScreen() {
   const { t, shadow } = useTheme();
-  const { data: stats } = useUserStats();
+  const { data: stats, isLoading: statsLoading } = useUserStats();
   const { data: insight, isLoading: insightLoading } = useAuraInsight();
+  const loadingTop = statsLoading && !stats;
 
   const todayDow = useMemo(() => todayDowIndex(), []);
   const monthTitle = useMemo(() => monthTitleEs(), []);
@@ -91,12 +93,16 @@ export default function ProgressScreen() {
             <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: deltaColor }}>{deltaLabel}</Text>
           </View>
           <View style={{ marginBottom: 18 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-              <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 44, color: t.text, letterSpacing: -1.2, lineHeight: 48 }}>
-                {weekly.average > 0 ? weekly.average.toFixed(1) : '—'}
-              </Text>
-              <Text style={{ fontSize: 24 }}>{moodEmoji(weekly.average)}</Text>
-            </View>
+            {loadingTop ? (
+              <Skeleton width={120} height={48} radius={8} />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+                <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 44, color: t.text, letterSpacing: -1.2, lineHeight: 48 }}>
+                  {weekly.average > 0 ? weekly.average.toFixed(1) : '—'}
+                </Text>
+                <Text style={{ fontSize: 24 }}>{moodEmoji(weekly.average)}</Text>
+              </View>
+            )}
             <Text
               style={{
                 fontFamily: fontFamily.mono,

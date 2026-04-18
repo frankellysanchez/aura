@@ -13,8 +13,11 @@ import { useRouter } from 'expo-router';
 
 import { fontFamily } from '@/src/theme/typography';
 
-// Crisis palette is fixed (not theme-aware) — this screen is always dark and
-// intentionally calm: soft coral highlights against deep purple.
+// Crisis palette is intentionally fixed (not theme-aware). In a moment of
+// crisis a sudden switch from a light UI to something starkly different
+// would be disorienting; a consistent deep-purple canvas with warm coral
+// accents is the calmer choice and mirrors what Calm/Headspace do. Keep
+// it hardcoded on purpose.
 const CRISIS = {
   bg: '#1B1720',
   surface: 'rgba(255,255,255,0.06)',

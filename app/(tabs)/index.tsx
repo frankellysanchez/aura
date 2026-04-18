@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
+import { Skeleton } from '@/src/components/Skeleton';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useProfile } from '@/src/features/profile/useProfile';
@@ -32,7 +33,7 @@ export default function HomeScreen() {
   const { data: todayCheckin } = useTodayMoodCheckin();
   const { data: sessions = [] } = useExerciseSessions();
   const { data: journal = [] } = useJournalEntries();
-  const { data: stats } = useUserStats();
+  const { data: stats, isLoading: statsLoading } = useUserStats();
   const { mutate: saveMood, isPending: savingMood } = useCreateMoodCheckin();
 
   // Counts in Santo Domingo time so "esta semana" matches the calendar week
@@ -327,12 +328,16 @@ export default function HomeScreen() {
             <Text style={{ fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 1, color: t.textSubtle, textTransform: 'uppercase' }}>
               {s.label}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 }}>
-              <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 24, color: s.tone, letterSpacing: -0.5 }}>
-                {s.value}
-              </Text>
-              <Text style={{ fontFamily: fontFamily.sans, fontSize: 10, color: t.textMuted }}>{s.unit}</Text>
-            </View>
+            {statsLoading && !stats ? (
+              <Skeleton width={60} height={24} radius={6} style={{ marginTop: 6 }} />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 }}>
+                <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 24, color: s.tone, letterSpacing: -0.5 }}>
+                  {s.value}
+                </Text>
+                <Text style={{ fontFamily: fontFamily.sans, fontSize: 10, color: t.textMuted }}>{s.unit}</Text>
+              </View>
+            )}
           </View>
         ))}
       </MotiView>

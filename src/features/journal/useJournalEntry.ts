@@ -12,7 +12,9 @@ export function useJournalEntry(id: string | undefined) {
       if (!user || !id) return null;
       const { data, error } = await supabase
         .from('journal_entries')
-        .select('*')
+        .select(
+          'id, user_id, mood, title, body, tags, created_at, updated_at, deleted_at'
+        )
         .eq('id', id)
         .is('deleted_at', null)
         .maybeSingle();

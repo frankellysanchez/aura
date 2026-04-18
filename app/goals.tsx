@@ -108,7 +108,7 @@ export default function GoalsScreen() {
           Pequeños compromisos que te ayudan a cuidarte con constancia.
         </Text>
 
-        {goals.length > 0 && (
+        {goals.length > 0 ? (
           <View style={{ marginTop: 24, gap: 12 }}>
             {goals.map((g) => (
               <GoalCard
@@ -119,6 +119,44 @@ export default function GoalsScreen() {
                 shadow={shadow}
               />
             ))}
+          </View>
+        ) : (
+          <View
+            style={{
+              marginTop: 28,
+              padding: 24,
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: t.border,
+              borderStyle: 'dashed',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ fontSize: 34, marginBottom: 10 }}>🎯</Text>
+            <Text
+              style={{
+                fontFamily: fontFamily.serifItalic,
+                fontSize: 18,
+                color: t.text,
+                textAlign: 'center',
+                marginBottom: 6,
+              }}
+            >
+              Aún sin metas
+            </Text>
+            <Text
+              style={{
+                fontFamily: fontFamily.sans,
+                fontSize: 13,
+                color: t.textMuted,
+                textAlign: 'center',
+                lineHeight: 19,
+                maxWidth: 260,
+              }}
+            >
+              Empieza con algo pequeño — un check-in diario o tres
+              respiraciones a la semana ya cuenta.
+            </Text>
           </View>
         )}
 

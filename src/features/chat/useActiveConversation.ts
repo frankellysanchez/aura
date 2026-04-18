@@ -19,7 +19,7 @@ export function useActiveConversation() {
       if (!user) return null;
       const { data, error } = await supabase
         .from('conversations')
-        .select('*')
+        .select('id, user_id, title, last_message_at, created_at, updated_at')
         .order('last_message_at', { ascending: false, nullsFirst: false })
         .limit(1)
         .maybeSingle();

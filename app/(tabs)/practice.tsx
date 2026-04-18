@@ -121,7 +121,7 @@ export default function PracticeScreen() {
       {/* feature card */}
       <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
         <LinearGradient
-          colors={[t.sage, '#7E8F7A']}
+          colors={['#7E8F7A', '#566450']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ borderRadius: 28, padding: 22, overflow: 'hidden' }}

@@ -14,7 +14,9 @@ export function useGoals() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('goals')
-        .select('*')
+        .select(
+          'id, user_id, title, description, cadence, target, current, icon, tone, active, created_at, updated_at, deleted_at'
+        )
         .eq('active', true)
         .is('deleted_at', null)
         .order('created_at', { ascending: false });

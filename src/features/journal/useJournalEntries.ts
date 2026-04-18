@@ -15,7 +15,9 @@ export function useJournalEntries(limit = 50) {
       if (!user) return [];
       const { data, error } = await supabase
         .from('journal_entries')
-        .select('*')
+        .select(
+          'id, user_id, mood, title, body, tags, created_at, updated_at, deleted_at'
+        )
         .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(limit);
