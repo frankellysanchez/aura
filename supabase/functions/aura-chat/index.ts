@@ -127,6 +127,7 @@ serve(async (req: Request) => {
       .from('aura_rate_limits')
       .select('*')
       .eq('user_id', user.id)
+      .eq('endpoint', 'chat')
       .maybeSingle();
 
     const now = Date.now();
@@ -148,10 +149,11 @@ serve(async (req: Request) => {
       .upsert(
         {
           user_id: user.id,
+          endpoint: 'chat',
           window_start: new Date(windowStart).toISOString(),
           request_count: count,
         },
-        { onConflict: 'user_id' }
+        { onConflict: 'user_id,endpoint' }
       );
   }
 

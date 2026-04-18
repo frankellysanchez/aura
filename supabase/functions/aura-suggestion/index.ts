@@ -14,6 +14,11 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
 const MOOD_LOOKBACK_DAYS = 14;
+// Rate limit: 5 requests / 60s per user. Client caches for 6h so
+// anything above this is a runaway or manual probe.
+const RATE_WINDOW_SECONDS = 60;
+const RATE_MAX_REQUESTS = 5;
+const RATE_ENDPOINT = 'suggestion';
 
 // Slugs must match app/(tabs)/practice.tsx and app/exercise/[id].tsx.
 const EXERCISES = [
@@ -63,6 +68,47 @@ serve(async (req: Request) => {
   const { data: authData, error: authErr } = await admin.auth.getUser(jwt);
   if (authErr || !authData?.user) return json({ error: 'invalid_token' }, 401, origin);
   const user = authData.user;
+
+  // --- Rate limit -------------------------------------------------------
+  {
+    const { data: rl } = await admin
+      .schema('miterapia')
+      .from('aura_rate_limits')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('endpoint', RATE_ENDPOINT)
+      .maybeSingle();
+
+    const now = Date.now();
+    let count = rl?.request_count ?? 0;
+    let windowStart = rl ? new Date(rl.window_start).getTime() : now;
+
+    if (now - windowStart > RATE_WINDOW_SECONDS * 1000) {
+      count = 0;
+      windowStart = now;
+    }
+    count += 1;
+    if (count > RATE_MAX_REQUESTS) {
+      return json(
+        { error: 'rate_limited', retryAfterSeconds: RATE_WINDOW_SECONDS },
+        429,
+        origin
+      );
+    }
+
+    await admin
+      .schema('miterapia')
+      .from('aura_rate_limits')
+      .upsert(
+        {
+          user_id: user.id,
+          endpoint: RATE_ENDPOINT,
+          window_start: new Date(windowStart).toISOString(),
+          request_count: count,
+        },
+        { onConflict: 'user_id,endpoint' }
+      );
+  }
 
   // --- Gather recent signals -------------------------------------------
   const lookbackIso = new Date(

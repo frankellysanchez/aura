@@ -14,6 +14,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 const CACHE_TTL_HOURS = 24;
 const MOOD_LOOKBACK_DAYS = 14;
 const SD_TZ = 'America/Santo_Domingo';
+// Rate limit: 5 requests / 60s per user. Client already caches for an
+// hour so any burst above this is abuse or a runaway effect loop.
+const RATE_WINDOW_SECONDS = 60;
+const RATE_MAX_REQUESTS = 5;
+const RATE_ENDPOINT = 'insight';
 
 function corsHeaders(origin?: string) {
   return {
@@ -136,6 +141,47 @@ serve(async (req: Request) => {
   const { data: authData, error: authErr } = await admin.auth.getUser(jwt);
   if (authErr || !authData?.user) return json({ error: 'invalid_token' }, 401, origin);
   const user = authData.user;
+
+  // --- Rate limit -------------------------------------------------------
+  {
+    const { data: rl } = await admin
+      .schema('miterapia')
+      .from('aura_rate_limits')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('endpoint', RATE_ENDPOINT)
+      .maybeSingle();
+
+    const now = Date.now();
+    let count = rl?.request_count ?? 0;
+    let windowStart = rl ? new Date(rl.window_start).getTime() : now;
+
+    if (now - windowStart > RATE_WINDOW_SECONDS * 1000) {
+      count = 0;
+      windowStart = now;
+    }
+    count += 1;
+    if (count > RATE_MAX_REQUESTS) {
+      return json(
+        { error: 'rate_limited', retryAfterSeconds: RATE_WINDOW_SECONDS },
+        429,
+        origin
+      );
+    }
+
+    await admin
+      .schema('miterapia')
+      .from('aura_rate_limits')
+      .upsert(
+        {
+          user_id: user.id,
+          endpoint: RATE_ENDPOINT,
+          window_start: new Date(windowStart).toISOString(),
+          request_count: count,
+        },
+        { onConflict: 'user_id,endpoint' }
+      );
+  }
 
   // --- Cache hit? -------------------------------------------------------
   const { data: cached } = await admin
