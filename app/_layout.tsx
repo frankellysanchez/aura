@@ -86,7 +86,13 @@ function ThemedShell() {
         <Stack.Screen name="achievements" />
         <Stack.Screen name="goals" />
         <Stack.Screen name="states-demo" />
-        <Stack.Screen name="(tabs)" />
+        {/* Swipe-right on iOS pops the current stack screen. The tabs are
+            one of those screens, so swiping from inside a tab was popping
+            (tabs) off and dumping the user onto whatever was behind it
+            (welcome / signin). Disable the gesture here so only the real
+            sub-screens (settings, goals, journal, etc.) keep the
+            swipe-back behaviour. */}
+        <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
       </Stack>
       <StatusBar style={dark ? 'light' : 'dark'} />
     </View>
