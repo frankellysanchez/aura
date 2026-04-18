@@ -90,13 +90,24 @@ export default function ProgressScreen() {
             <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.text }}>Esta semana</Text>
             <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: deltaColor }}>{deltaLabel}</Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: 18 }}>
-            <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 44, color: t.text, letterSpacing: -1.2, lineHeight: 44 }}>
-              {weekly.average > 0 ? weekly.average.toFixed(1) : '—'}
-            </Text>
-            <Text style={{ fontSize: 22 }}>{moodEmoji(weekly.average)}</Text>
-            <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted, marginLeft: 4 }}>
-              mood promedio
+          <View style={{ marginBottom: 18 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+              <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 44, color: t.text, letterSpacing: -1.2, lineHeight: 48 }}>
+                {weekly.average > 0 ? weekly.average.toFixed(1) : '—'}
+              </Text>
+              <Text style={{ fontSize: 24 }}>{moodEmoji(weekly.average)}</Text>
+            </View>
+            <Text
+              style={{
+                fontFamily: fontFamily.mono,
+                fontSize: 10,
+                letterSpacing: 1.2,
+                color: t.textSubtle,
+                textTransform: 'uppercase',
+                marginTop: 6,
+              }}
+            >
+              Mood promedio
             </Text>
           </View>
 
