@@ -22,7 +22,12 @@ export default function AchievementsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={[styles.topBar, { borderBottomColor: t.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={10}
+          accessibilityLabel="Volver"
+          accessibilityRole="button"
+        >
           <Text style={{ fontSize: 20, color: t.text }}>‹</Text>
         </Pressable>
         <Text

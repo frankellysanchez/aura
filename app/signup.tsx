@@ -77,7 +77,14 @@ export default function SignUpScreen() {
           secureTextEntry={!showPw}
           icon={<Text style={{ color: t.textMuted, fontSize: 16 }}>🔒</Text>}
           trailing={
-            <Pressable onPress={() => setShowPw((v) => !v)}>
+            <Pressable
+              onPress={() => setShowPw((v) => !v)}
+              accessibilityLabel={
+                showPw ? 'Ocultar contraseña' : 'Mostrar contraseña'
+              }
+              hitSlop={12}
+              style={{ minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' }}
+            >
               <Text style={{ color: t.textMuted, fontSize: 12 }}>
                 {showPw ? 'ocultar' : 'ver'}
               </Text>

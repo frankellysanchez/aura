@@ -53,7 +53,12 @@ export default function GoalsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={[styles.topBar, { borderBottomColor: t.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={10}
+          accessibilityLabel="Volver"
+          accessibilityRole="button"
+        >
           <Text style={{ fontSize: 20, color: t.text }}>‹</Text>
         </Pressable>
         <Text
@@ -355,27 +360,31 @@ function GoalCard({
               onPress={() =>
                 updateProgress({ id: goal.id, current: goal.current - 1 })
               }
+              accessibilityLabel={`Restar un punto de ${goal.title}`}
+              accessibilityRole="button"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 backgroundColor: t.surfaceSubtle,
                 alignItems: 'center',
                 justifyContent: 'center',
                 opacity: canDecrement && !updating ? 1 : 0.35,
               }}
             >
-              <Text style={{ color: t.text, fontSize: 16, lineHeight: 16 }}>−</Text>
+              <Text style={{ color: t.text, fontSize: 18, lineHeight: 18 }}>−</Text>
             </Pressable>
             <Pressable
               disabled={!canIncrement || updating}
               onPress={() =>
                 updateProgress({ id: goal.id, current: goal.current + 1 })
               }
+              accessibilityLabel={`Sumar un punto a ${goal.title}`}
+              accessibilityRole="button"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 backgroundColor: canIncrement && !updating ? color : t.surfaceSubtle,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -385,8 +394,8 @@ function GoalCard({
               <Text
                 style={{
                   color: canIncrement ? '#fff' : t.text,
-                  fontSize: 16,
-                  lineHeight: 16,
+                  fontSize: 18,
+                  lineHeight: 18,
                 }}
               >
                 +
@@ -573,14 +582,23 @@ function NewGoalModal({
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {TONES.map((tn) => {
                 const active = tone === tn;
+                const labels: Record<typeof tn, string> = {
+                  primary: 'Morado',
+                  sage: 'Verde sage',
+                  coral: 'Coral',
+                };
                 return (
                   <Pressable
                     key={tn}
                     onPress={() => setTone(tn)}
+                    accessibilityLabel={`Color ${labels[tn]}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    hitSlop={10}
                     style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 18,
+                      width: 44,
+                      height: 44,
+                      borderRadius: 22,
                       backgroundColor: toneColor[tn],
                       borderWidth: active ? 3 : 0,
                       borderColor: t.bg,

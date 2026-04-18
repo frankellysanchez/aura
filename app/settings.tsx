@@ -219,7 +219,12 @@ export default function SettingsScreen() {
           { backgroundColor: t.bg, borderBottomColor: t.border },
         ]}
       >
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={10}
+          accessibilityLabel="Volver"
+          accessibilityRole="button"
+        >
           <Text style={{ color: t.text, fontSize: 20 }}>‹</Text>
         </Pressable>
         <Text

@@ -144,7 +144,12 @@ export default function CbtExerciseScreen() {
       style={{ flex: 1, backgroundColor: t.bg }}
     >
       <View style={styles.topBar}>
-        <Pressable onPress={onBack} hitSlop={10}>
+        <Pressable
+          onPress={onBack}
+          hitSlop={10}
+          accessibilityLabel={stepIndex === 0 ? 'Cerrar' : 'Volver al paso anterior'}
+          accessibilityRole="button"
+        >
           <Text style={{ color: t.text, fontSize: 20 }}>
             {stepIndex === 0 ? '✕' : '‹'}
           </Text>

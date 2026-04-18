@@ -384,10 +384,12 @@ export default function ChatScreen() {
           <Pressable
             onPress={send}
             disabled={sending || !input.trim()}
+            accessibilityLabel="Enviar mensaje a Aura"
+            accessibilityRole="button"
             style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
               backgroundColor: input.trim() && !sending ? t.primary : t.surfaceSubtle,
               alignItems: 'center',
               justifyContent: 'center',

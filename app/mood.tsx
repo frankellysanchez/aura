@@ -121,7 +121,12 @@ export default function MoodScreen() {
       <View style={[StyleSheet.absoluteFill, { backgroundColor: step === 0 ? 'transparent' : t.bg }]} />
 
       <View style={styles.topBar}>
-        <Pressable onPress={back} hitSlop={10}>
+        <Pressable
+          onPress={back}
+          hitSlop={10}
+          accessibilityLabel={step === 0 ? 'Cerrar' : 'Volver al paso anterior'}
+          accessibilityRole="button"
+        >
           <Text style={{ color: t.text, fontSize: 20 }}>{step === 0 ? '✕' : '‹'}</Text>
         </Pressable>
         <View style={styles.stepDots}>

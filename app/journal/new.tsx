@@ -97,7 +97,12 @@ export default function JournalNewScreen() {
           { borderBottomColor: t.border, backgroundColor: t.bg },
         ]}
       >
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={10}
+          accessibilityLabel="Cancelar y volver"
+          accessibilityRole="button"
+        >
           <Text
             style={{ fontFamily: fontFamily.sans, fontSize: 15, color: t.textMuted }}
           >
