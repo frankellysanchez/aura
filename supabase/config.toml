@@ -1,0 +1,7 @@
+project_id = "miterapia"
+
+[functions.aura-chat]
+# Disable the gateway-level JWT check because Supabase Auth uses ES256
+# tokens and the edge runtime currently rejects that algorithm. We still
+# verify the JWT inside the function via supabase.auth.getUser().
+verify_jwt = false

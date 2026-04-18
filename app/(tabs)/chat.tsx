@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,75 +15,83 @@ import { MotiView } from 'moti';
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
-
-type Message = { from: 'aura' | 'user'; text: string; time: string };
-
-const INITIAL: Message[] = [
-  { from: 'aura', text: 'Hola Frankelly. ¿Cómo ha ido tu día?', time: '10:24' },
-  { from: 'user', text: 'Me he sentido un poco ansioso desde la mañana', time: '10:25' },
-  {
-    from: 'aura',
-    text:
-      'Gracias por compartirlo. ¿Puedes contarme qué fue lo primero que notaste? A veces el cuerpo sabe antes que la mente.',
-    time: '10:25',
-  },
-  { from: 'user', text: 'Creo que fue al abrir el email del trabajo', time: '10:26' },
-];
+import { useActiveConversation } from '@/src/features/chat/useActiveConversation';
+import { useMessages, type Message } from '@/src/features/chat/useMessages';
+import { useSendMessageToAura } from '@/src/features/chat/useSendMessageToAura';
 
 const CHIPS = ['Probar un ejercicio', 'Me siento mejor', 'Necesito ayuda'];
 
+function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat('es-DO', {
+    timeZone: 'America/Santo_Domingo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
+}
+
 export default function ChatScreen() {
   const { t, shadow } = useTheme();
-  const [messages, setMessages] = useState<Message[]>(INITIAL);
-  const [typing, setTyping] = useState(true);
+  const { data: activeConv } = useActiveConversation();
+  const conversationId = activeConv?.id;
+  const { data: remoteMessages = [] } = useMessages(conversationId);
+  const { mutateAsync: sendMessage, isPending: sending } = useSendMessageToAura();
+
+  // Optimistic messages: show the user's message + a "typing" placeholder
+  // immediately without waiting for the edge function to come back.
+  const [pendingUser, setPendingUser] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const scrollRef = useRef<ScrollView>(null);
 
+  // Merge server messages with the optimistic user one (if still in flight)
+  const displayMessages = useMemo(() => {
+    if (!pendingUser) return remoteMessages;
+    return [
+      ...remoteMessages,
+      {
+        id: 'pending',
+        conversation_id: conversationId ?? '',
+        role: 'user' as const,
+        content: pendingUser,
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }, [remoteMessages, pendingUser, conversationId]);
+
   useEffect(() => {
-    const id = setTimeout(() => {
-      setTyping(false);
-      setMessages((m) => [
-        ...m,
-        {
-          from: 'aura',
-          text:
-            'Eso tiene mucho sentido. El trabajo puede activar una respuesta de alerta sin que nos demos cuenta. ¿Quieres que probemos un ejercicio corto para bajar esa tensión?',
-          time: '10:26',
-        },
-      ]);
-    }, 1800);
+    const id = setTimeout(
+      () => scrollRef.current?.scrollToEnd({ animated: true }),
+      50
+    );
     return () => clearTimeout(id);
-  }, []);
+  }, [displayMessages.length, sending]);
 
-  useEffect(() => {
-    scrollRef.current?.scrollToEnd({ animated: true });
-  }, [messages, typing]);
-
-  function sendText(text: string) {
+  async function sendText(text: string) {
     const trimmed = text.trim();
-    if (!trimmed) return;
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    setMessages((m) => [...m, { from: 'user', text: trimmed, time }]);
+    if (!trimmed || sending) return;
     setInput('');
-    setTyping(true);
-    setTimeout(() => {
-      setTyping(false);
-      // Simple mock response selection so chips feel responsive
-      const mockResponse = trimmed.toLowerCase().includes('ejercicio')
-        ? 'Perfecto. Empecemos con una respiración 4-7-8 corta. Te va a acompañar.'
-        : trimmed.toLowerCase().includes('mejor')
-          ? 'Me alegra escucharlo. ¿Qué fue lo que más te ayudó hoy?'
-          : trimmed.toLowerCase().includes('ayuda')
-            ? 'Estoy aquí. Cuéntame qué está pasando — sin prisa.'
-            : 'Te escucho. Cuéntame más.';
-      setMessages((m) => [...m, { from: 'aura', text: mockResponse, time }]);
-    }, 1400);
+    setPendingUser(trimmed);
+    try {
+      await sendMessage({ content: trimmed, conversationId });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'aura_error';
+      const friendly =
+        message === 'rate_limited'
+          ? 'Vas muy rápido. Dale un respiro a Aura y vuelve a intentar en un momento.'
+          : message === 'aura_unavailable'
+            ? 'Aura no responde en este momento. Intenta de nuevo.'
+            : 'No pudimos enviar el mensaje. Revisa tu conexión.';
+      Alert.alert('Aura', friendly);
+    } finally {
+      setPendingUser(null);
+    }
   }
 
   function send() {
     sendText(input);
   }
+
+  const showIntro = !sending && !pendingUser && displayMessages.length === 0;
 
   return (
     <KeyboardAvoidingView
@@ -142,15 +151,17 @@ export default function ChatScreen() {
               alignSelf: 'center',
             }}
           >
-            Hoy · 10:24
+            Conversación con Aura
           </Text>
         </View>
 
-        {messages.map((m, i) => {
-          const isUser = m.from === 'user';
+        {showIntro && <IntroBubble />}
+
+        {displayMessages.map((m: Message) => {
+          const isUser = m.role === 'user';
           return (
             <MotiView
-              key={i}
+              key={m.id}
               from={{ opacity: 0, translateY: 6 }}
               animate={{ opacity: 1, translateY: 0 }}
               transition={{ type: 'timing', duration: 400 }}
@@ -190,7 +201,7 @@ export default function ChatScreen() {
                     color: isUser ? '#fff' : t.text,
                   }}
                 >
-                  {m.text}
+                  {m.content}
                 </Text>
               </View>
               <Text
@@ -203,13 +214,13 @@ export default function ChatScreen() {
                   paddingHorizontal: 4,
                 }}
               >
-                {m.time}
+                {formatTime(m.created_at)}
               </Text>
             </MotiView>
           );
         })}
 
-        {typing && (
+        {sending && (
           <MotiView
             from={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -333,20 +344,55 @@ export default function ChatScreen() {
           />
           <Pressable
             onPress={send}
+            disabled={sending || !input.trim()}
             style={{
               width: 40,
               height: 40,
               borderRadius: 20,
-              backgroundColor: input.trim() ? t.primary : t.surfaceSubtle,
+              backgroundColor: input.trim() && !sending ? t.primary : t.surfaceSubtle,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: input.trim() ? '#fff' : t.textMuted, fontSize: 16 }}>➤</Text>
+            <Text style={{ color: input.trim() && !sending ? '#fff' : t.textMuted, fontSize: 16 }}>➤</Text>
           </Pressable>
         </View>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+function IntroBubble() {
+  const { t, shadow } = useTheme();
+  return (
+    <View
+      style={[
+        {
+          alignSelf: 'flex-start',
+          maxWidth: '78%',
+          backgroundColor: t.surface,
+          borderRadius: 22,
+          borderBottomLeftRadius: 6,
+          paddingVertical: 12,
+          paddingHorizontal: 16,
+          borderWidth: 1,
+          borderColor: t.border,
+        },
+        shadow,
+      ]}
+    >
+      <Text
+        style={{
+          fontFamily: fontFamily.sans,
+          fontSize: 14.5,
+          lineHeight: 20,
+          color: t.text,
+        }}
+      >
+        Hola. Estoy aquí para acompañarte cuando quieras hablar. ¿Cómo ha ido tu
+        día?
+      </Text>
+    </View>
   );
 }
 
