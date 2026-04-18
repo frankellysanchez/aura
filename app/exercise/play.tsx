@@ -175,7 +175,10 @@ export default function BreathingPlayerScreen() {
               {
                 width: 280 + i * 40,
                 height: 280 + i * 40,
-                borderColor: t.primary + ['33', '22', '11'][i],
+                // Match the Aura sphere palette (lavender) so the rings
+                // feel like an extension of the orb instead of a separate
+                // brand-purple accent.
+                borderColor: '#a89cc6' + ['55', '33', '1F'][i],
               },
               animatedRings[i],
             ]}
@@ -183,10 +186,11 @@ export default function BreathingPlayerScreen() {
         ))}
         <Animated.View style={[styles.mainCircleWrap, animatedOrbStyle]}>
           <LinearGradient
-            colors={[t.primary, t.primary + 'CC']}
+            colors={['#c2b7dc', '#a89cc6', '#8b82ac']}
+            locations={[0, 0.6, 1]}
             style={styles.mainCircle}
-            start={{ x: 0.3, y: 0.3 }}
-            end={{ x: 0.7, y: 0.7 }}
+            start={{ x: 0.3, y: 0.2 }}
+            end={{ x: 0.7, y: 0.8 }}
           >
             <View style={{ alignItems: 'center' }}>
               <Text style={styles.phaseLabel}>{LABELS[phase]}</Text>
