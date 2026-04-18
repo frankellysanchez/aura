@@ -23,12 +23,16 @@ import {
 import { ThemeProvider, useTheme } from '@/src/theme/ThemeContext';
 import { queryClient } from '@/src/lib/queryClient';
 import { AuthGate } from '@/src/components/AuthGate';
+import { initSentry, Sentry } from '@/src/lib/sentry';
 
 export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-export default function RootLayout() {
+// No-op when EXPO_PUBLIC_SENTRY_DSN isn't set — safe to always call.
+initSentry();
+
+function RootLayoutInner() {
   const [fontsLoaded] = useFonts({
     Fraunces_400Regular_Italic,
     Fraunces_500Medium_Italic,
@@ -88,3 +92,8 @@ function ThemedShell() {
     </View>
   );
 }
+
+// Wrap the root with Sentry's error boundary so JS crashes show up in
+// the dashboard. The wrap is a no-op if Sentry.init() didn't fire.
+const RootLayout = Sentry.wrap(RootLayoutInner);
+export default RootLayout;

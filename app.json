@@ -50,7 +50,8 @@
         {
           "color": "#A084D4"
         }
-      ]
+      ],
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true,
