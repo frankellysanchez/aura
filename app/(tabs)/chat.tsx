@@ -135,7 +135,7 @@ export default function ChatScreen() {
         ]}
       >
         <View style={{ flexShrink: 0 }}>
-          <AuraOrb size={32} intensity={0.8} speed={0.8} variant="compact" />
+          <AuraOrb size={32} intensity={0.8} speed={0.8} />
         </View>
         <View style={{ flex: 1 }}>
           <Text
@@ -437,7 +437,7 @@ function IntroBubble() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingTop: 36,
+    paddingTop: 40,
     paddingBottom: 8,
     paddingHorizontal: 20,
     flexDirection: 'row',
