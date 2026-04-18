@@ -10,16 +10,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 
-const TAB_META: Record<string, { label: string; icon: string }> = {
+const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
+
+type IonName = React.ComponentProps<typeof Ionicons>['name'];
+type TabMeta = { label: string; icon?: string; ion?: IonName };
+
+// Unicode glyphs keep the minimalist aesthetic; profile uses a vector
+// outline because no single Unicode char reads cleanly as "person".
+const TAB_META: Record<string, TabMeta> = {
   index: { label: 'Inicio', icon: '⌂' },
   chat: { label: 'Aura', icon: '◎' },
   practice: { label: 'Práctica', icon: '⊙' },
   progress: { label: 'Progreso', icon: '∿' },
-  profile: { label: 'Perfil', icon: '👤' },
+  profile: { label: 'Perfil', ion: 'person-outline' },
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
@@ -73,6 +81,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               key={route.key}
               label={meta.label}
               icon={meta.icon}
+              ion={meta.ion}
               isFocused={isFocused}
               onPress={onPress}
             />
@@ -86,11 +95,13 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 function TabButton({
   label,
   icon,
+  ion,
   isFocused,
   onPress,
 }: {
   label: string;
-  icon: string;
+  icon?: string;
+  ion?: IonName;
   isFocused: boolean;
   onPress: () => void;
 }) {
@@ -119,17 +130,21 @@ function TabButton({
   return (
     <Pressable onPress={onPress} style={styles.tabBtn}>
       <Animated.View style={[styles.tabInner, pillStyle]}>
-        <Animated.Text
-          style={[
-            {
-              fontSize: 18,
-              fontFamily: fontFamily.sansMedium,
-            },
-            iconStyle,
-          ]}
-        >
-          {icon}
-        </Animated.Text>
+        {ion ? (
+          <AnimatedIonicons name={ion} size={20} style={iconStyle} />
+        ) : (
+          <Animated.Text
+            style={[
+              {
+                fontSize: 18,
+                fontFamily: fontFamily.sansMedium,
+              },
+              iconStyle,
+            ]}
+          >
+            {icon}
+          </Animated.Text>
+        )}
         {isFocused && (
           <Text
             style={{

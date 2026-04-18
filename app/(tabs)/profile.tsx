@@ -42,9 +42,14 @@ export default function ProfileScreen() {
     { key: 'help', label: 'Ayuda y soporte', icon: '💬', desc: null },
   ];
 
-  const displayName = profile?.name?.trim() || 'Hola';
-  const initial = displayName.trim().charAt(0).toUpperCase() || '·';
+  const rawName = profile?.name?.trim();
   const email = user?.email ?? '';
+  const emailLocal = email.split('@')[0];
+  // Card title: use the actual name, else the email's local part. Never
+  // fall back to a greeting word — its first letter would contaminate the
+  // avatar initial (e.g. the "H" from "Hola").
+  const displayName = rawName || emailLocal || 'Tu nombre';
+  const initial = (rawName || emailLocal || '·').charAt(0).toUpperCase();
   const planLabel =
     profile?.plan === 'plus'
       ? 'Plan Plus'
@@ -90,7 +95,15 @@ export default function ProfileScreen() {
               elevation: 4,
             }}
           >
-            <Text style={{ color: '#fff', fontFamily: fontFamily.serifItalicMedium, fontSize: 28 }}>
+            <Text
+              style={{
+                color: '#fff',
+                fontFamily: fontFamily.serifItalicMedium,
+                fontSize: 30,
+                lineHeight: 32,
+                includeFontPadding: false,
+              }}
+            >
               {initial}
             </Text>
           </LinearGradient>
