@@ -17,6 +17,7 @@ import { useExerciseSessions } from '@/src/features/exercise/useExerciseSessions
 import { useJournalEntries } from '@/src/features/journal/useJournalEntries';
 import { useUserStats } from '@/src/features/stats/useUserStats';
 import { useActiveConversation } from '@/src/features/chat/useActiveConversation';
+import { useAuraSuggestion } from '@/src/features/stats/useAuraSuggestion';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 const MOODS = [
@@ -36,7 +37,19 @@ export default function HomeScreen() {
   const { data: journal = [] } = useJournalEntries();
   const { data: stats, isLoading: statsLoading } = useUserStats();
   const { data: activeConv } = useActiveConversation();
+  const { data: suggestion } = useAuraSuggestion();
   const { mutate: saveMood, isPending: savingMood } = useCreateMoodCheckin();
+
+  // Glyph per suggested slug. Keeps the pretty icon without asking
+  // Claude to also pick an emoji.
+  const suggestionIcon: Record<string, string> = {
+    '4-7-8': '🌬',
+    'body-scan': '⊙',
+    'gratitude': '♥',
+    'cbt-thoughts': '◈',
+    'sleep-relax': '☾',
+    '5-4-3-2-1': '⚓',
+  };
 
   const lastMessageHint = useMemo(() => {
     const iso = activeConv?.last_message_at;
@@ -305,7 +318,14 @@ export default function HomeScreen() {
           <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.textMuted }}>Sugerido para ti</Text>
           <Text style={{ color: t.primary, fontFamily: fontFamily.sansMedium, fontSize: 12 }}>Ver todos →</Text>
         </Pressable>
-        <Pressable onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: '4-7-8' } })}>
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: '/exercise/[id]',
+              params: { id: suggestion?.slug ?? '4-7-8' },
+            })
+          }
+        >
         <LinearGradient
           colors={[t.sageTint, t.coralTint]}
           start={{ x: 0, y: 0 }}
@@ -313,17 +333,26 @@ export default function HomeScreen() {
           style={{ borderRadius: 28, padding: 20, flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 1, borderColor: t.border }}
         >
           <View style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 24, color: t.sage }}>🌬</Text>
+            <Text style={{ fontSize: 24, color: t.sage }}>
+              {suggestionIcon[suggestion?.slug ?? '4-7-8'] ?? '🌬'}
+            </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 18, color: t.text, letterSpacing: -0.2 }}>Respiración 4-7-8</Text>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}>
-              <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted }}>5 min</Text>
-              <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: t.textSubtle }} />
-              <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted }}>Principiante</Text>
-              <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: t.textSubtle }} />
-              <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted }}>Ansiedad</Text>
-            </View>
+            <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 18, color: t.text, letterSpacing: -0.2 }}>
+              {suggestion?.title ?? 'Respiración 4-7-8'}
+            </Text>
+            <Text
+              numberOfLines={2}
+              style={{
+                fontFamily: fontFamily.sans,
+                fontSize: 12,
+                color: t.textMuted,
+                marginTop: 4,
+                lineHeight: 17,
+              }}
+            >
+              {suggestion?.reason ?? `${suggestion?.minutes ?? 5} min · sugerencia de Aura`}
+            </Text>
           </View>
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.text, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: t.bg, fontSize: 14 }}>▶</Text>

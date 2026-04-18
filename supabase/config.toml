@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.export-data]
 verify_jwt = false
+
+[functions.aura-suggestion]
+verify_jwt = false
