@@ -57,7 +57,7 @@ export default function ChatScreen() {
     const state = keyboard.state.value;
     const compact = state === 1 || state === 2;
     return {
-      paddingBottom: withTiming(compact ? 12 : 100, { duration: 220 }),
+      paddingBottom: withTiming(compact ? 12 : 120, { duration: 220 }),
     };
   });
 
