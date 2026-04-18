@@ -9,6 +9,7 @@ import { SocialAuthButtons } from '@/src/components/auth/SocialAuthButtons';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useSignUp } from '@/src/features/auth/useSignUp';
+import { useAppleSignIn } from '@/src/features/auth/useAppleSignIn';
 
 export default function SignUpScreen() {
   const { t } = useTheme();
@@ -17,6 +18,13 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const { signUp, loading, error, clearError } = useSignUp();
+  const { signInWithApple, loading: appleLoading, error: appleError } =
+    useAppleSignIn();
+
+  async function onApple() {
+    const ok = await signInWithApple();
+    if (ok) router.replace('/quiz');
+  }
 
   const canSubmit =
     email.includes('@') && password.length >= 8 && !loading;
@@ -78,7 +86,7 @@ export default function SignUpScreen() {
         />
       </View>
 
-      {error && (
+      {(error || appleError) && (
         <Text
           style={{
             marginTop: 12,
@@ -87,7 +95,7 @@ export default function SignUpScreen() {
             color: t.coral,
           }}
         >
-          {error}
+          {error || appleError}
         </Text>
       )}
 
@@ -106,7 +114,7 @@ export default function SignUpScreen() {
         </Button>
       </View>
 
-      <SocialAuthButtons />
+      <SocialAuthButtons onApple={onApple} loading={appleLoading} />
 
       <View style={{ flex: 1 }} />
 

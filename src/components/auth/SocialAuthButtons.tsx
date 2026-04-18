@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '@/src/theme/ThemeContext';
@@ -8,11 +8,16 @@ import { fontFamily } from '@/src/theme/typography';
 type Props = {
   onGoogle?: () => void;
   onApple?: () => void;
+  loading?: boolean;
 };
 
 /** Divider "o continúa con" + Google + Apple buttons (shared by signin & signup). */
-export function SocialAuthButtons({ onGoogle, onApple }: Props) {
+export function SocialAuthButtons({ onGoogle, onApple, loading }: Props) {
   const { t } = useTheme();
+  // Apple button is iOS-only per App Store Review Guideline 4.8 — only
+  // required on iOS when other third-party sign-in options exist, and
+  // silently unavailable on Android anyway.
+  const showApple = Platform.OS === 'ios';
   return (
     <>
       <View style={styles.divider}>
@@ -28,24 +33,32 @@ export function SocialAuthButtons({ onGoogle, onApple }: Props) {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Pressable
           onPress={onGoogle}
+          disabled={loading}
+          accessibilityLabel="Continuar con Google"
           style={[
             styles.socialBtn,
             { backgroundColor: t.surface, borderColor: t.border },
+            loading && { opacity: 0.6 },
           ]}
         >
           <GoogleLogo />
           <Text style={[styles.socialLabel, { color: t.text }]}>Google</Text>
         </Pressable>
-        <Pressable
-          onPress={onApple}
-          style={[
-            styles.socialBtn,
-            { backgroundColor: t.surface, borderColor: t.border },
-          ]}
-        >
-          <AppleLogo fill={t.text} />
-          <Text style={[styles.socialLabel, { color: t.text }]}>Apple</Text>
-        </Pressable>
+        {showApple && (
+          <Pressable
+            onPress={onApple}
+            disabled={loading}
+            accessibilityLabel="Continuar con Apple"
+            style={[
+              styles.socialBtn,
+              { backgroundColor: t.surface, borderColor: t.border },
+              loading && { opacity: 0.6 },
+            ]}
+          >
+            <AppleLogo fill={t.text} />
+            <Text style={[styles.socialLabel, { color: t.text }]}>Apple</Text>
+          </Pressable>
+        )}
       </View>
     </>
   );

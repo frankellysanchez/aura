@@ -9,6 +9,7 @@ import { SocialAuthButtons } from '@/src/components/auth/SocialAuthButtons';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useSignIn } from '@/src/features/auth/useSignIn';
+import { useAppleSignIn } from '@/src/features/auth/useAppleSignIn';
 
 export default function SignInScreen() {
   const { t } = useTheme();
@@ -17,11 +18,18 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const { signIn, loading, error, clearError } = useSignIn();
+  const { signInWithApple, loading: appleLoading, error: appleError } =
+    useAppleSignIn();
 
   const canSubmit = email.trim().length > 0 && password.length > 0 && !loading;
 
   async function onSubmit() {
     const ok = await signIn(email, password);
+    if (ok) router.replace('/(tabs)');
+  }
+
+  async function onApple() {
+    const ok = await signInWithApple();
     if (ok) router.replace('/(tabs)');
   }
 
@@ -67,7 +75,7 @@ export default function SignInScreen() {
         />
       </View>
 
-      {error && (
+      {(error || appleError) && (
         <Text
           style={{
             marginTop: 12,
@@ -76,7 +84,7 @@ export default function SignInScreen() {
             color: t.coral,
           }}
         >
-          {error}
+          {error || appleError}
         </Text>
       )}
 
@@ -101,7 +109,7 @@ export default function SignInScreen() {
         </Button>
       </View>
 
-      <SocialAuthButtons />
+      <SocialAuthButtons onApple={onApple} loading={appleLoading} />
 
       <View style={{ flex: 1 }} />
 
