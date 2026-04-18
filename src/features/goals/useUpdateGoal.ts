@@ -20,7 +20,7 @@ export function useUpdateGoalProgress() {
   return useMutation({
     mutationFn: async ({ id, current }: GoalProgressPatch) => {
       if (!user) throw new Error('No hay sesión activa');
-      const patch = { current: Math.max(0, Math.floor(current)) } as never;
+      const patch = { current: Math.max(0, Math.floor(current)) };
       const { error } = await supabase
         .from('goals')
         .update(patch)
@@ -44,7 +44,7 @@ export function useDeleteGoal() {
       const patch = {
         deleted_at: new Date().toISOString(),
         active: false,
-      } as never;
+      };
       const { error } = await supabase
         .from('goals')
         .update(patch)

@@ -31,7 +31,7 @@ export function useCreateGoal() {
         target: Math.max(1, Math.floor(input.target)),
         icon: input.icon?.trim() || null,
         tone: input.tone ?? 'primary',
-      } as never;
+      };
 
       const { data, error } = await supabase
         .from('goals')

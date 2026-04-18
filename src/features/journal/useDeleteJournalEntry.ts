@@ -13,7 +13,7 @@ export function useDeleteJournalEntry() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (!user) throw new Error('No hay sesión activa');
-      const patch = { deleted_at: new Date().toISOString() } as never;
+      const patch = { deleted_at: new Date().toISOString() };
       const { error } = await supabase
         .from('journal_entries')
         .update(patch)

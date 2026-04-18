@@ -19,7 +19,7 @@ export function useCompleteOnboarding() {
         onboarding_completed: true,
         onboarding_data: data,
         voice: data.voice,
-      } as never;
+      };
       const { error } = await supabase
         .from('profiles')
         .update(patch)

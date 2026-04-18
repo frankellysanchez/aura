@@ -25,7 +25,7 @@ export function useCreateExerciseSession() {
         exercise_id: input.exerciseId,
         cycles_completed: Math.max(0, Math.floor(input.cyclesCompleted)),
         duration_seconds: Math.max(0, Math.floor(input.durationSeconds)),
-      } as never;
+      };
 
       const { data, error } = await supabase
         .from('exercise_sessions')

@@ -15,9 +15,7 @@ export function useUpdateProfile() {
       if (!user) throw new Error('No hay sesión activa');
       const { data, error } = await supabase
         .from('profiles')
-        // Cast: hand-written types lose narrowing through .update(); the
-        // server still validates the shape at runtime.
-        .update(patch as never)
+        .update(patch)
         .eq('id', user.id)
         .select()
         .single();

@@ -32,7 +32,7 @@ export function useCreateMoodCheckin() {
         emotions: input.emotions ?? [],
         factors: input.factors ?? [],
         note: input.note?.trim() || null,
-      } as never;
+      };
 
       const { data, error } = await supabase
         .from('mood_checkins')

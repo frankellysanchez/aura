@@ -24,7 +24,7 @@ export function useCreateJournalEntry() {
         title: input.title?.trim() || null,
         body: input.body.trim(),
         tags: input.tags ?? [],
-      } as never;
+      };
 
       const { data, error } = await supabase
         .from('journal_entries')

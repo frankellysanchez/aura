@@ -5,3 +5,6 @@ project_id = "miterapia"
 # tokens and the edge runtime currently rejects that algorithm. We still
 # verify the JWT inside the function via supabase.auth.getUser().
 verify_jwt = false
+
+[functions.aura-insight]
+verify_jwt = false

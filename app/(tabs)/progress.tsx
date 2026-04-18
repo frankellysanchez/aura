@@ -6,6 +6,7 @@ import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useUserStats } from '@/src/features/stats/useUserStats';
+import { useAuraInsight } from '@/src/features/stats/useAuraInsight';
 
 const LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const MOOD_SCALE_MAX = 5;
@@ -41,6 +42,7 @@ function todayDowIndex(): number {
 export default function ProgressScreen() {
   const { t, shadow } = useTheme();
   const { data: stats } = useUserStats();
+  const { data: insight, isLoading: insightLoading } = useAuraInsight();
 
   const todayDow = useMemo(() => todayDowIndex(), []);
   const monthTitle = useMemo(() => monthTitleEs(), []);
@@ -231,7 +233,11 @@ export default function ProgressScreen() {
             <AuraOrb size={34} speed={0.6} />
           </View>
           <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 16, color: t.text, lineHeight: 22 }}>
-            &ldquo;Tu ánimo ha mejorado un 23% este mes. Los ejercicios de respiración parecen ser los que más te ayudan.&rdquo;
+            {insight?.content
+              ? `\u201C${insight.content}\u201D`
+              : insightLoading
+                ? 'Aura está leyendo tus últimos días…'
+                : 'Cada pequeño paso cuenta. Vuelve mañana y te cuento lo que vea.'}
           </Text>
           <Text style={{ marginTop: 10, fontFamily: fontFamily.mono, fontSize: 10, color: t.textSubtle, letterSpacing: 1, textTransform: 'uppercase' }}>
             — observación de aura

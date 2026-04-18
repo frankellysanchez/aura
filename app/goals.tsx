@@ -21,6 +21,7 @@ import {
   useDeleteGoal,
   useUpdateGoalProgress,
 } from '@/src/features/goals/useUpdateGoal';
+import type { GoalTone } from '@/src/data/database.types';
 
 const CADENCES = ['Diario', 'Semanal', 'Mensual'] as const;
 const TONES = ['primary', 'sage', 'coral'] as const;
@@ -108,8 +109,8 @@ export default function GoalsScreen() {
               <GoalCard
                 key={g.id}
                 goal={g}
-                color={toneColor[g.tone]}
-                tint={toneTint[g.tone]}
+                color={toneColor[g.tone as GoalTone] ?? toneColor.primary}
+                tint={toneTint[g.tone as GoalTone] ?? toneTint.primary}
                 shadow={shadow}
               />
             ))}
