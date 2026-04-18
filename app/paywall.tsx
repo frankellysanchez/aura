@@ -6,29 +6,36 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
+import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import {
   useSubscription,
   type PurchasesPackage,
 } from '@/src/features/subscription/useSubscription';
 
-// Paywall uses a FIXED dark palette regardless of app theme — like crisis mode.
-const P = {
-  bg: '#1a1823',
-  bgInner: '#13111b',
-  card: 'rgba(255,255,255,0.04)',
-  cardBorder: 'rgba(255,255,255,0.08)',
-  rowDivider: 'rgba(255,255,255,0.06)',
-  text: '#f5f1ea',
-  textMuted: 'rgba(245,241,234,0.62)',
-  textSubtle: 'rgba(245,241,234,0.42)',
-  primary: '#9B8ACC',
-  primaryTint: 'rgba(155,138,204,0.15)',
-  coral: '#F2B4A7',
-  coralSoft: '#FFBFA8',
-  iconTile: 'rgba(255,255,255,0.06)',
-  iconTileBorder: 'rgba(255,255,255,0.08)',
-};
+// Paywall used to be fixed dark. Now it follows the active theme so the
+// app feels consistent when the user flips between light and dark mode.
+// We still keep a 'premium' visual tone — deeper than the default surface
+// and warmed with the primary + coral gradient on the badge / CTA.
+function usePaywallPalette() {
+  const { t, dark } = useTheme();
+  return {
+    bg: t.bg,
+    bgInner: t.bgSubtle,
+    card: dark ? 'rgba(255,255,255,0.04)' : 'rgba(42,35,48,0.04)',
+    cardBorder: t.border,
+    rowDivider: t.border,
+    text: t.text,
+    textMuted: t.textMuted,
+    textSubtle: t.textSubtle,
+    primary: t.primary,
+    primaryTint: t.primaryTint,
+    coral: t.coral,
+    coralSoft: dark ? '#FFBFA8' : '#F2B4A7',
+    iconTile: dark ? 'rgba(255,255,255,0.06)' : 'rgba(42,35,48,0.05)',
+    iconTileBorder: t.border,
+  };
+}
 
 type Feature = { path: string; label: string };
 
@@ -58,6 +65,8 @@ const FEATURES: Feature[] = [
 export default function PaywallScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const P = usePaywallPalette();
+  const { dark } = useTheme();
   const [plan, setPlan] = useState<'annual' | 'monthly'>('annual');
   const {
     ready,
@@ -131,17 +140,26 @@ export default function PaywallScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: P.bg }}>
-      {/* top purple haze behind the orb */}
+      {/* top primary haze behind the orb — picks up whatever primary the
+          active theme defines so it warms with the app. */}
       <LinearGradient
-        colors={['rgba(155,138,204,0.35)', 'transparent']}
+        colors={[P.primary + (dark ? '55' : '33'), 'transparent']}
         locations={[0, 0.55]}
         style={StyleSheet.absoluteFill}
       />
 
       <Pressable
         onPress={() => router.back()}
-        style={[styles.closeBtn, { top: insets.top + 10 }]}
+        style={[
+          styles.closeBtn,
+          {
+            top: insets.top + 10,
+            backgroundColor: P.card,
+            borderColor: P.cardBorder,
+          },
+        ]}
         hitSlop={12}
+        accessibilityLabel="Cerrar"
       >
         <Text style={{ color: P.text, fontSize: 16, lineHeight: 16 }}>✕</Text>
       </Pressable>
@@ -382,6 +400,8 @@ function PlanCard({
   suffix: string;
   sub: string;
 }) {
+  const P = usePaywallPalette();
+  const { dark } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -413,7 +433,9 @@ function PlanCard({
               fontFamily: fontFamily.mono,
               fontSize: 9,
               letterSpacing: 1,
-              color: '#1a1823',
+              // Force dark text on the coral pill in both themes — white
+              // washes out against peach.
+              color: '#2A2330',
               textTransform: 'uppercase',
               fontWeight: '600',
             }}
@@ -431,7 +453,11 @@ function PlanCard({
             height: 22,
             borderRadius: 11,
             borderWidth: 2,
-            borderColor: active ? P.primary : 'rgba(255,255,255,0.25)',
+            borderColor: active
+              ? P.primary
+              : dark
+                ? 'rgba(255,255,255,0.25)'
+                : 'rgba(42,35,48,0.2)',
             backgroundColor: active ? P.primary : 'transparent',
             alignItems: 'center',
             justifyContent: 'center',
@@ -506,9 +532,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 5,
