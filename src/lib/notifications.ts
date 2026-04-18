@@ -72,3 +72,24 @@ export async function cancelDailyReminder(): Promise<void> {
     // No existing reminder — fine.
   }
 }
+
+/**
+ * Fires a one-off notification a few seconds in the future so the user can
+ * verify permission + channel setup without waiting until the configured
+ * reminder hour. Safe to call while the daily reminder is also scheduled.
+ */
+export async function sendTestNotification(): Promise<void> {
+  const granted = await requestNotificationPermission();
+  if (!granted) throw new Error('permission_denied');
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Aura',
+      body: 'Así se verán tus recordatorios diarios.',
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 5,
+      channelId: ANDROID_CHANNEL_ID,
+    },
+  });
+}

@@ -29,6 +29,7 @@ import {
   cancelDailyReminder,
   requestNotificationPermission,
   scheduleDailyReminder,
+  sendTestNotification,
 } from '@/src/lib/notifications';
 
 /**
@@ -95,6 +96,7 @@ const GROUPS: Group[] = [
       { id: 'daily', label: 'Recordatorio diario', toggle: true, initialOn: false, icon: '🔔' },
       { id: 'aura', label: 'Mensajes de Aura', toggle: true, initialOn: true, icon: '💬' },
       { id: 'weekly', label: 'Resumen semanal', sub: 'Domingos', toggle: true, initialOn: false, icon: '📊' },
+      { id: 'testnotif', label: 'Enviar prueba', sub: 'Llega en unos segundos', icon: '✉' },
     ],
   },
   {
@@ -147,6 +149,23 @@ export default function SettingsScreen() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'error';
       Alert.alert('No pudimos exportar tus datos', msg);
+    }
+  };
+
+  const onSendTest = async () => {
+    try {
+      await sendTestNotification();
+      Alert.alert('Prueba enviada', 'La notificación llegará en unos segundos.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'error';
+      if (msg === 'permission_denied') {
+        Alert.alert(
+          'Permiso denegado',
+          'Activa las notificaciones de MiTerapia desde Configuración de tu teléfono.'
+        );
+      } else {
+        Alert.alert('No pudimos enviar la prueba', msg);
+      }
     }
   };
 
@@ -266,9 +285,11 @@ export default function SettingsScreen() {
                         ? () => router.push('/states-demo')
                         : it.id === 'export'
                           ? onExport
-                          : mock
-                            ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
-                            : undefined;
+                          : it.id === 'testnotif'
+                            ? onSendTest
+                            : mock
+                              ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
+                              : undefined;
                 const onToggle =
                   it.id === 'daily'
                     ? onToggleDaily
