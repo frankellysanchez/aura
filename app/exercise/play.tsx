@@ -65,6 +65,8 @@ export default function BreathingPlayerScreen() {
   const [phase, setPhase] = useState<Phase>('inhale');
   const [cycle, setCycle] = useState(1);
   const [elapsed, setElapsed] = useState(0);
+  // Countdown that ticks inside the sphere: 4 → 3 → 2 → 1 for inhale, etc.
+  const [phaseRemaining, setPhaseRemaining] = useState(durations.inhale);
   // Mirror of `elapsed` read inside the phase-advance timer without
   // re-running its effect (elapsed ticks every 100ms, so putting it in
   // the effect's deps would keep cancelling the setTimeout before it
@@ -113,7 +115,19 @@ export default function BreathingPlayerScreen() {
   useEffect(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     speak(LABELS[phase]);
-  }, [phase]);
+    setPhaseRemaining(durations[phase]);
+  }, [phase, durations]);
+
+  // Per-second countdown inside the sphere. Separate interval from the
+  // 100ms elapsed ticker so we can cleanly pause without fighting the
+  // phase advance timer.
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => {
+      setPhaseRemaining((r) => Math.max(0, r - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [playing, phase]);
 
   useEffect(() => {
     if (!playing) stopSpeaking();
@@ -248,7 +262,7 @@ export default function BreathingPlayerScreen() {
           <AuraOrb size={240} intensity={0} speed={0} variant="compact" />
           <View style={styles.phaseOverlay} pointerEvents="none">
             <Text style={styles.phaseLabel}>{LABELS[phase]}</Text>
-            <Text style={styles.phaseSeconds}>{durations[phase]}s</Text>
+            <Text style={styles.phaseSeconds}>{phaseRemaining}s</Text>
           </View>
         </Animated.View>
       </View>

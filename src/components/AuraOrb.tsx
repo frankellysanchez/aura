@@ -81,10 +81,12 @@ export function AuraOrb({
   const scale = useDerivedValue(() => 1 + 0.06 * breath.value * intensity);
   const glow = useDerivedValue(() => 0.5 + 0.5 * breath.value);
 
-  // Full mode reserves room for the halo (1.5·r) + orbiting particles; the
-  // compact mode renders only the sphere so the bounding box equals `size`.
+  // Full mode reserves room for the halo (1.5·r) + orbiting particles.
+  // Compact mode is for tight layouts — the sphere still breathes (scale
+  // up to ~1.06·intensity) so we give it a ~12% buffer, otherwise the
+  // edge of the sphere clips when it's inflated by an external animation.
   const canvasSize = compact
-    ? size
+    ? Math.ceil(size * 1.12)
     : Math.max(size * 1.8, size + 48);
   const cx = canvasSize / 2;
   const cy = canvasSize / 2;

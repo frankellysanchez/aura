@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
@@ -12,6 +12,21 @@ import { useAuraInsight } from '@/src/features/stats/useAuraInsight';
 const LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const MOOD_SCALE_MAX = 5;
 const SD_TZ = 'America/Santo_Domingo';
+
+// Heatmap grid — 7 cells per row (L-M-X-J-V-S-D rhythm), 4 rows = 28 days.
+// Computing the tile width in px from screen width gives us true squares
+// at any device size; percentages + gap caused a jagged 'squashed' grid.
+const HEAT_COLS = 7;
+const HEAT_GAP = 6;
+const HEAT_CARD_PAD = 18; // padding inside the card
+const HEAT_SCREEN_PAD = 20; // paddingHorizontal of the section
+const HEAT_TILE = Math.floor(
+  (Dimensions.get('window').width -
+    HEAT_SCREEN_PAD * 2 -
+    HEAT_CARD_PAD * 2 -
+    HEAT_GAP * (HEAT_COLS - 1)) /
+    HEAT_COLS
+);
 
 function moodEmoji(avg: number): string {
   if (avg === 0) return '·';
@@ -282,20 +297,15 @@ export default function ProgressScreen() {
             {month.activeDays} de {month.daysInMonthSoFar} días
           </Text>
         </View>
-        <View style={{ backgroundColor: t.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: t.border }}>
-          <Text
+        <View style={{ backgroundColor: t.surface, borderRadius: 22, padding: HEAT_CARD_PAD, borderWidth: 1, borderColor: t.border }}>
+          <View
             style={{
-              fontFamily: fontFamily.sans,
-              fontSize: 11,
-              color: t.textMuted,
-              marginBottom: 12,
-              lineHeight: 16,
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: HEAT_GAP,
+              justifyContent: 'flex-start',
             }}
           >
-            El tono de cada día refleja tu mood promedio del check-in diario.
-            Más oscuro = mood más alto.
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {heatmap.map((d, i) => {
               const intensity = d.value / MOOD_SCALE_MAX; // 0 → 1
               const bg =
@@ -312,15 +322,15 @@ export default function ProgressScreen() {
                 <View
                   key={i}
                   style={{
-                    width: '12.5%',
-                    aspectRatio: 1,
-                    borderRadius: 7,
+                    width: HEAT_TILE,
+                    height: HEAT_TILE,
+                    borderRadius: 10,
                     backgroundColor: bg,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontFamily: fontFamily.mono, fontSize: 9, color: intensity > 0.5 ? '#fff' : t.textSubtle }}>
+                  <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: intensity > 0.5 ? '#fff' : t.textSubtle }}>
                     {d.day}
                   </Text>
                 </View>
