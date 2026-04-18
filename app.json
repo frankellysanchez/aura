@@ -52,7 +52,14 @@
         }
       ],
       "@sentry/react-native",
-      "expo-audio"
+      "expo-audio",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "MiTerapia usa el micrófono para transcribir tus mensajes a Aura cuando decides dictarlos.",
+          "speechRecognitionPermission": "MiTerapia transcribe tu voz a texto para enviarlo a Aura. La transcripción se procesa en tu dispositivo cuando es posible."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

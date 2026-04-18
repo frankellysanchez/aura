@@ -23,6 +23,7 @@ import { fontFamily } from '@/src/theme/typography';
 import { useActiveConversation } from '@/src/features/chat/useActiveConversation';
 import { useMessages, type Message } from '@/src/features/chat/useMessages';
 import { useSendMessageToAura } from '@/src/features/chat/useSendMessageToAura';
+import { useVoiceInput } from '@/src/lib/voice-input';
 
 const CHIPS = ['Probar un ejercicio', 'Me siento mejor', 'Necesito ayuda'];
 
@@ -47,6 +48,28 @@ export default function ChatScreen() {
   const [pendingUser, setPendingUser] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const scrollRef = useRef<ScrollView>(null);
+  const voice = useVoiceInput();
+
+  // Keep the input field in sync with the live dictation transcript so
+  // the user can see what's being recognised and edit it before hitting
+  // send.
+  useEffect(() => {
+    if (voice.transcript) setInput(voice.transcript);
+  }, [voice.transcript]);
+
+  useEffect(() => {
+    if (voice.error === 'permission_denied') {
+      Alert.alert(
+        'Micrófono bloqueado',
+        'Activa el permiso de micrófono de MiTerapia desde Configuración de tu teléfono para dictar mensajes.'
+      );
+    }
+  }, [voice.error]);
+
+  const onMicPress = () => {
+    if (voice.listening) voice.stop();
+    else voice.start();
+  };
 
   // Live keyboard height from reanimated. Drive the tab-bar clearance
   // directly off the keyboard frame so the input rides 1:1 with the OS
@@ -98,6 +121,10 @@ export default function ChatScreen() {
   async function sendText(text: string) {
     const trimmed = text.trim();
     if (!trimmed || sending) return;
+    // Make sure the mic is off before firing — if the user tapped Send
+    // while still dictating, we don't want the recogniser running
+    // alongside the outgoing message.
+    if (voice.listening) voice.stop();
     setInput('');
     setPendingUser(trimmed);
     try {
@@ -366,10 +393,13 @@ export default function ChatScreen() {
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Escribe a Aura…"
+            placeholder={
+              voice.listening ? 'Escuchando…' : 'Escribe a Aura…'
+            }
             placeholderTextColor={t.textSubtle}
             multiline
             textAlignVertical="top"
+            editable={!voice.listening}
             style={{
               flex: 1,
               fontFamily: fontFamily.sans,
@@ -381,6 +411,43 @@ export default function ChatScreen() {
               paddingBottom: Platform.OS === 'android' ? 8 : 11,
             }}
           />
+          <Pressable
+            onPress={onMicPress}
+            disabled={sending}
+            accessibilityLabel={
+              voice.listening ? 'Detener grabación' : 'Dictar mensaje'
+            }
+            accessibilityRole="button"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: voice.listening ? t.coral : t.surfaceSubtle,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {voice.listening ? (
+              <MotiView
+                from={{ scale: 1 }}
+                animate={{ scale: 1.15 }}
+                transition={{
+                  type: 'timing',
+                  duration: 600,
+                  loop: true,
+                  repeatReverse: true,
+                }}
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: 3,
+                  backgroundColor: '#fff',
+                }}
+              />
+            ) : (
+              <Text style={{ fontSize: 18, color: t.textMuted }}>🎙</Text>
+            )}
+          </Pressable>
           <Pressable
             onPress={send}
             disabled={sending || !input.trim()}
