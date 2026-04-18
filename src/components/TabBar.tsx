@@ -32,7 +32,7 @@ type TabMeta = {
 const TAB_META: Record<string, TabMeta> = {
   index: { label: 'Inicio', icon: '⌂' },
   chat: { label: 'Aura', icon: '◎' },
-  practice: { label: 'Práctica', icon: '⊙' },
+  practice: { label: 'Práctica', icon: '⊙', iconSize: 26 },
   progress: { label: 'Progreso', icon: '∿', iconSize: 28 },
   profile: { label: 'Perfil', ion: 'person-outline' },
 };
