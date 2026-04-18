@@ -9,7 +9,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
+import { AmbientPicker } from '@/src/components/AmbientPicker';
 import { AuraOrb } from '@/src/components/AuraOrb';
+import { stopAmbient } from '@/src/lib/ambient';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCreateExerciseSession } from '@/src/features/exercise/useCreateExerciseSession';
@@ -191,7 +193,10 @@ export default function BodyScanScreen() {
     if (!playing) stopSpeaking();
   }, [playing]);
 
-  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => () => {
+    stopSpeaking();
+    stopAmbient();
+  }, []);
 
   // Elapsed tick — also drives the progress bar.
   useEffect(() => {
@@ -283,6 +288,9 @@ export default function BodyScanScreen() {
       </View>
 
       <View style={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <View style={{ alignItems: 'center', marginBottom: 12 }}>
+          <AmbientPicker />
+        </View>
         <Text
           style={{
             fontFamily: fontFamily.mono,

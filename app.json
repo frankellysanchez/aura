@@ -51,7 +51,8 @@
           "color": "#A084D4"
         }
       ],
-      "@sentry/react-native"
+      "@sentry/react-native",
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true,
