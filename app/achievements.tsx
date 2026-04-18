@@ -4,15 +4,20 @@ import { useRouter } from 'expo-router';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
-import { MOCK_ACHIEVEMENTS, type Achievement } from '@/src/data/achievements';
+import {
+  useAchievements,
+  type ComputedAchievement,
+} from '@/src/features/achievements/useAchievements';
 
 export default function AchievementsScreen() {
   const { t, shadow } = useTheme();
   const router = useRouter();
+  const { data: items } = useAchievements();
 
-  const unlocked = MOCK_ACHIEVEMENTS.filter((a) => a.unlocked);
-  const inProgress = MOCK_ACHIEVEMENTS.filter((a) => !a.unlocked && (a.progress ?? 0) > 0);
-  const locked = MOCK_ACHIEVEMENTS.filter((a) => !a.unlocked && (a.progress ?? 0) === 0);
+  const all = items ?? [];
+  const unlocked = all.filter((a) => a.unlocked);
+  const inProgress = all.filter((a) => !a.unlocked && a.progress > 0);
+  const locked = all.filter((a) => !a.unlocked && a.progress === 0);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -61,9 +66,7 @@ export default function AchievementsScreen() {
             }}
           >
             {unlocked.length}{' '}
-            <Text style={{ color: t.textSubtle }}>
-              de {MOCK_ACHIEVEMENTS.length}
-            </Text>
+            <Text style={{ color: t.textSubtle }}>de {all.length}</Text>
           </Text>
           <Text
             style={{
@@ -134,9 +137,9 @@ function Section({
   );
 }
 
-function AchievementCard({ a }: { a: Achievement }) {
+function AchievementCard({ a }: { a: ComputedAchievement }) {
   const { t } = useTheme();
-  const isLocked = !a.unlocked && (a.progress ?? 0) === 0;
+  const isLocked = !a.unlocked && a.progress === 0;
 
   return (
     <View
@@ -189,7 +192,7 @@ function AchievementCard({ a }: { a: Achievement }) {
           {a.description}
         </Text>
 
-        {!a.unlocked && typeof a.progress === 'number' && a.progress > 0 && (
+        {!a.unlocked && a.progress > 0 && (
           <View style={{ marginTop: 10 }}>
             <View
               style={{
@@ -208,19 +211,17 @@ function AchievementCard({ a }: { a: Achievement }) {
                 }}
               />
             </View>
-            {a.currentValue !== undefined && a.totalRequired !== undefined && (
-              <Text
-                style={{
-                  marginTop: 4,
-                  fontFamily: fontFamily.mono,
-                  fontSize: 10,
-                  letterSpacing: 0.6,
-                  color: t.textSubtle,
-                }}
-              >
-                {a.currentValue}/{a.totalRequired} {a.unit}
-              </Text>
-            )}
+            <Text
+              style={{
+                marginTop: 4,
+                fontFamily: fontFamily.mono,
+                fontSize: 10,
+                letterSpacing: 0.6,
+                color: t.textSubtle,
+              }}
+            >
+              {a.currentValue}/{a.totalRequired} {a.unit}
+            </Text>
           </View>
         )}
       </View>

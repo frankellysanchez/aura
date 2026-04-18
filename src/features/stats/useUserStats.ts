@@ -30,7 +30,12 @@ export type UserStats = {
   streakDays: number;
   weekly: WeeklyMood;
   month: { activeDays: number; daysInMonthSoFar: number };
-  totals: { exercises: number; journal: number; auraMessages: number };
+  totals: {
+    exercises: number;
+    journal: number;
+    auraMessages: number;
+    moodCheckins: number;
+  };
   heatmap: HeatmapCell[];
 };
 
@@ -176,31 +181,41 @@ export function useUserStats() {
         ).toISOString();
       })();
 
-      const [moodRes, exRecentRes, exTotalRes, journalRes, messagesRes] =
-        await Promise.all([
-          supabase
-            .from('mood_checkins')
-            .select('value, created_at')
-            .gte('created_at', lookbackIso)
-            .order('created_at', { ascending: false }),
-          supabase
-            .from('exercise_sessions')
-            .select('completed_at')
-            .gte('completed_at', monthStartLocalIso),
-          supabase
-            .from('exercise_sessions')
-            .select('id', { count: 'exact', head: true }),
-          supabase
-            .from('journal_entries')
-            .select('id, created_at')
-            .is('deleted_at', null),
-          supabase
-            .from('messages')
-            .select('id', { count: 'exact', head: true })
-            .eq('role', 'user'),
-        ]);
+      const [
+        moodRes,
+        moodTotalRes,
+        exRecentRes,
+        exTotalRes,
+        journalRes,
+        messagesRes,
+      ] = await Promise.all([
+        supabase
+          .from('mood_checkins')
+          .select('value, created_at')
+          .gte('created_at', lookbackIso)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('mood_checkins')
+          .select('id', { count: 'exact', head: true }),
+        supabase
+          .from('exercise_sessions')
+          .select('completed_at')
+          .gte('completed_at', monthStartLocalIso),
+        supabase
+          .from('exercise_sessions')
+          .select('id', { count: 'exact', head: true }),
+        supabase
+          .from('journal_entries')
+          .select('id, created_at')
+          .is('deleted_at', null),
+        supabase
+          .from('messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('role', 'user'),
+      ]);
 
       if (moodRes.error) throw moodRes.error;
+      if (moodTotalRes.error) throw moodTotalRes.error;
       if (exRecentRes.error) throw exRecentRes.error;
       if (exTotalRes.error) throw exTotalRes.error;
       if (journalRes.error) throw journalRes.error;
@@ -225,6 +240,7 @@ export function useUserStats() {
           exercises: exTotalRes.count ?? 0,
           journal: journal.length,
           auraMessages: messagesRes.count ?? 0,
+          moodCheckins: moodTotalRes.count ?? 0,
         },
         heatmap,
       };
