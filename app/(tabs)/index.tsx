@@ -203,9 +203,10 @@ export default function HomeScreen() {
             shadow,
           ]}
         >
-          {/* 56px orb slot. Wrapper is sized explicitly for layout; the orb
-              canvas extends beyond it (particles + halo) and is clipped by
-              the outer card's overflow:hidden so it never escapes the card. */}
+          {/* Orb slot — wrapper is sized for layout; the orb canvas extends
+              beyond it (particles + halo) and is clipped by the outer card's
+              overflow:hidden so nothing escapes. Keeping the orb itself
+              smaller than the wrapper gives the dots visible room to orbit. */}
           <View
             style={{
               width: 56,
@@ -216,7 +217,7 @@ export default function HomeScreen() {
               marginRight: 14,
             }}
           >
-            <AuraOrb size={56} intensity={1} speed={0.8} />
+            <AuraOrb size={44} intensity={1} speed={0.8} />
           </View>
 
           {/* central text column */}

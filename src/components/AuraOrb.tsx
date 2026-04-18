@@ -53,7 +53,7 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
   const haloRadius = useDerivedValue(() => radius * 1.5 * scale.value);
   const haloOpacity = useDerivedValue(() => 0.25 + glow.value * 0.2);
 
-  const particleRadius = 6;
+  const particleRadius = 4;
   // Raised alphas on the lilac and mint particles — on a lila-muted base
   // they were blending into the sphere. Lilac saturated toward blue/violet
   // so it stands out against the purple base; mint saturated toward teal.

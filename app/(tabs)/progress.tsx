@@ -221,27 +221,39 @@ export default function ProgressScreen() {
           end={{ x: 1, y: 1 }}
           style={{
             borderRadius: 22,
-            paddingVertical: 18,
-            paddingHorizontal: 18,
-            paddingLeft: 60,
+            padding: 18,
             borderWidth: 1,
             borderColor: t.border,
-            position: 'relative',
+            flexDirection: 'row',
+            gap: 14,
+            alignItems: 'flex-start',
+            overflow: 'hidden',
           }}
         >
-          <View style={{ position: 'absolute', top: 14, left: 14 }}>
-            <AuraOrb size={34} speed={0.6} />
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              marginTop: 2,
+            }}
+          >
+            <AuraOrb size={28} speed={0.6} />
           </View>
-          <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 16, color: t.text, lineHeight: 22 }}>
-            {insight?.content
-              ? `\u201C${insight.content}\u201D`
-              : insightLoading
-                ? 'Aura está leyendo tus últimos días…'
-                : 'Cada pequeño paso cuenta. Vuelve mañana y te cuento lo que vea.'}
-          </Text>
-          <Text style={{ marginTop: 10, fontFamily: fontFamily.mono, fontSize: 10, color: t.textSubtle, letterSpacing: 1, textTransform: 'uppercase' }}>
-            — observación de aura
-          </Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 16, color: t.text, lineHeight: 22 }}>
+              {insight?.content
+                ? `\u201C${insight.content}\u201D`
+                : insightLoading
+                  ? 'Aura está leyendo tus últimos días…'
+                  : 'Cada pequeño paso cuenta. Vuelve mañana y te cuento lo que vea.'}
+            </Text>
+            <Text style={{ marginTop: 10, fontFamily: fontFamily.mono, fontSize: 10, color: t.textSubtle, letterSpacing: 1, textTransform: 'uppercase' }}>
+              — observación de aura
+            </Text>
+          </View>
         </LinearGradient>
       </View>
 
