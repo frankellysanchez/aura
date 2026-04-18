@@ -9,6 +9,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCreateExerciseSession } from '@/src/features/exercise/useCreateExerciseSession';
@@ -185,18 +186,15 @@ export default function BreathingPlayerScreen() {
           />
         ))}
         <Animated.View style={[styles.mainCircleWrap, animatedOrbStyle]}>
-          <LinearGradient
-            colors={['#c2b7dc', '#a89cc6', '#8b82ac']}
-            locations={[0, 0.6, 1]}
-            style={styles.mainCircle}
-            start={{ x: 0.3, y: 0.2 }}
-            end={{ x: 0.7, y: 0.8 }}
-          >
-            <View style={{ alignItems: 'center' }}>
-              <Text style={styles.phaseLabel}>{LABELS[phase]}</Text>
-              <Text style={styles.phaseSeconds}>{DURATIONS[phase]}s</Text>
-            </View>
-          </LinearGradient>
+          {/* Real Aura sphere instead of a flat gradient. intensity=0
+              kills AuraOrb's own breathing so our outer scale animation
+              drives the motion, and the compact variant keeps the canvas
+              tight (240×240) for a predictable wrapper. */}
+          <AuraOrb size={240} intensity={0} speed={0} variant="compact" />
+          <View style={styles.phaseOverlay} pointerEvents="none">
+            <Text style={styles.phaseLabel}>{LABELS[phase]}</Text>
+            <Text style={styles.phaseSeconds}>{DURATIONS[phase]}s</Text>
+          </View>
         </Animated.View>
       </View>
 
@@ -284,11 +282,11 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  mainCircle: {
-    width: 240,
-    height: 240,
-    borderRadius: 120,
+  phaseOverlay: {
+    ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
   },
