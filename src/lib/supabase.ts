@@ -29,7 +29,10 @@ const secureStorage = {
   removeItem: (key: string) => SecureStore.deleteItemAsync(key),
 };
 
-export const supabase: SupabaseClient<Database> = createClient<Database>(
+export const supabase: SupabaseClient<Database, 'miterapia'> = createClient<
+  Database,
+  'miterapia'
+>(
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
   {

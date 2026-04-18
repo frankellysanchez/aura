@@ -20,6 +20,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from '@/src/components/Button';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useCompleteOnboarding } from '@/src/features/profile/useCompleteOnboarding';
+import { useCurrentUser } from '@/src/lib/auth';
+import type { OnboardingData, Voice } from '@/src/data/database.types';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 const H_PADDING = 24;
@@ -89,9 +92,20 @@ const QUIZ_STEPS: Step[] = [
   },
 ];
 
+/** Map the 5th-step picks to the voice enum the DB expects. */
+const VOICE_MAP: Record<string, Voice> = {
+  warm: 'warm',
+  direct: 'direct',
+  gentle: 'gentle',
+  balanced: 'balanced',
+};
+
 export default function QuizScreen() {
   const { t } = useTheme();
   const router = useRouter();
+  const user = useCurrentUser();
+  const { mutateAsync: completeOnboarding, isPending: saving } =
+    useCompleteOnboarding();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -123,12 +137,34 @@ export default function QuizScreen() {
     });
   }
 
-  function next() {
+  async function next() {
     if (step < QUIZ_STEPS.length - 1) {
       setDirection(1);
       setStep(step + 1);
-    } else {
+      return;
+    }
+
+    // Last step — persist answers to the profile then move on.
+    if (!user) {
+      // Fallback: unauthenticated preview (public route). Just navigate.
       router.replace('/(tabs)');
+      return;
+    }
+
+    const data: OnboardingData = {
+      mood: (answers[0] as string) ?? 'ok',
+      reasons: (answers[1] as string[]) ?? [],
+      therapy_experience: (answers[2] as string) ?? 'skip',
+      preferred_time: (answers[3] as string) ?? 'evening',
+      voice: VOICE_MAP[(answers[4] as string) ?? 'warm'] ?? 'warm',
+    };
+
+    try {
+      await completeOnboarding(data);
+      router.replace('/(tabs)');
+    } catch {
+      // The mutation layer already surfaces the error through React Query;
+      // stay on the final step so the user can retry "Finalizar".
     }
   }
 
@@ -315,8 +351,12 @@ export default function QuizScreen() {
       </MotiView>
 
       <View style={{ marginTop: 16 }}>
-        <Button disabled={!canContinue} onPress={next}>
-          {step === QUIZ_STEPS.length - 1 ? 'Finalizar' : 'Siguiente'}
+        <Button disabled={!canContinue || saving} onPress={next}>
+          {step === QUIZ_STEPS.length - 1
+            ? saving
+              ? 'Guardando…'
+              : 'Finalizar'
+            : 'Siguiente'}
         </Button>
       </View>
     </View>

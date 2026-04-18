@@ -14,6 +14,15 @@ export type MessageRole = 'user' | 'aura';
 export type GoalCadence = 'Diario' | 'Semanal' | 'Mensual';
 export type GoalTone = 'primary' | 'sage' | 'coral';
 
+/** Shape of the intro quiz answers stashed in profiles.onboarding_data. */
+export type OnboardingData = {
+  mood: string;
+  reasons: string[];
+  therapy_experience: string;
+  preferred_time: string;
+  voice: Voice;
+};
+
 type Timestamp = string; // ISO 8601, UTC
 type UUID = string;
 
@@ -25,6 +34,10 @@ type TableBase<Row, Insert, Update> = {
 
 export type Database = {
   miterapia: {
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
     Tables: {
       profiles: TableBase<
         {
@@ -36,6 +49,8 @@ export type Database = {
           plan: Plan;
           voice: Voice;
           timezone: string;
+          onboarding_completed: boolean;
+          onboarding_data: OnboardingData | null;
           created_at: Timestamp;
           updated_at: Timestamp;
         },
@@ -48,6 +63,8 @@ export type Database = {
           plan?: Plan;
           voice?: Voice;
           timezone?: string;
+          onboarding_completed?: boolean;
+          onboarding_data?: OnboardingData | null;
         },
         {
           name?: string | null;
@@ -57,6 +74,8 @@ export type Database = {
           plan?: Plan;
           voice?: Voice;
           timezone?: string;
+          onboarding_completed?: boolean;
+          onboarding_data?: OnboardingData | null;
         }
       >;
 
