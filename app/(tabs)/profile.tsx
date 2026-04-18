@@ -9,6 +9,7 @@ import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useProfile } from '@/src/features/profile/useProfile';
 import { useCurrentUser } from '@/src/lib/auth';
+import { useJournalEntries } from '@/src/features/journal/useJournalEntries';
 
 type MenuItem = {
   key: string;
@@ -18,20 +19,28 @@ type MenuItem = {
   href?: Href;
 };
 
-const ITEMS: MenuItem[] = [
-  { key: 'progress', label: 'Mi progreso', icon: '📊', desc: '14 días activo', href: '/(tabs)/progress' },
-  { key: 'journal', label: 'Mi diario', icon: '📔', desc: '6 entradas', href: '/journal' },
-  { key: 'goals', label: 'Mis metas', icon: '🎯', desc: '2 activas', href: '/goals' },
-  { key: 'achievements', label: 'Logros', icon: '🏆', desc: '3 de 12', href: '/achievements' },
-  { key: 'settings', label: 'Configuración', icon: '⚙️', desc: null, href: '/settings' },
-  { key: 'help', label: 'Ayuda y soporte', icon: '💬', desc: null },
-];
-
 export default function ProfileScreen() {
   const { t, shadow } = useTheme();
   const router = useRouter();
   const user = useCurrentUser();
   const { data: profile } = useProfile();
+  const { data: journalEntries = [] } = useJournalEntries();
+
+  const journalCount = journalEntries.length;
+  const items: MenuItem[] = [
+    { key: 'progress', label: 'Mi progreso', icon: '📊', desc: '14 días activo', href: '/(tabs)/progress' },
+    {
+      key: 'journal',
+      label: 'Mi diario',
+      icon: '📔',
+      desc: journalCount === 1 ? '1 entrada' : `${journalCount} entradas`,
+      href: '/journal',
+    },
+    { key: 'goals', label: 'Mis metas', icon: '🎯', desc: '2 activas', href: '/goals' },
+    { key: 'achievements', label: 'Logros', icon: '🏆', desc: '3 de 12', href: '/achievements' },
+    { key: 'settings', label: 'Configuración', icon: '⚙️', desc: null, href: '/settings' },
+    { key: 'help', label: 'Ayuda y soporte', icon: '💬', desc: null },
+  ];
 
   const displayName = profile?.name?.trim() || 'Hola';
   const initial = displayName.trim().charAt(0).toUpperCase() || '·';
@@ -161,7 +170,7 @@ export default function ProfileScreen() {
             overflow: 'hidden',
           }}
         >
-          {ITEMS.map((item, i) => (
+          {items.map((item, i) => (
             <Pressable
               key={item.key}
               onPress={item.href ? () => router.push(item.href!) : undefined}
@@ -171,7 +180,7 @@ export default function ProfileScreen() {
                 gap: 14,
                 paddingVertical: 14,
                 paddingHorizontal: 18,
-                borderBottomWidth: i < ITEMS.length - 1 ? 1 : 0,
+                borderBottomWidth: i < items.length - 1 ? 1 : 0,
                 borderBottomColor: t.border,
               }}
             >

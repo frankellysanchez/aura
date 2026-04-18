@@ -6,16 +6,19 @@ import { StateScreen } from '@/src/components/states/StateScreen';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import {
-  MOCK_JOURNAL_ENTRIES,
+  useJournalEntries,
   type JournalEntry,
-} from '@/src/data/journalEntries';
+} from '@/src/features/journal/useJournalEntries';
+import { relativeDateLabel, timeLabel } from '@/src/features/journal/formatDate';
 
 export default function JournalTimelineScreen() {
   const { t, shadowLg } = useTheme();
   const router = useRouter();
-  const entries = MOCK_JOURNAL_ENTRIES;
+  const { data: entries = [], isLoading } = useJournalEntries();
 
-  if (entries.length === 0) {
+  // First paint while the query is loading: render the shell so the empty
+  // state doesn't flash before real data arrives.
+  if (!isLoading && entries.length === 0) {
     return (
       <StateScreen
         kind="empty-journal"
@@ -24,6 +27,8 @@ export default function JournalTimelineScreen() {
     );
   }
 
+  const streak = computeStreak(entries);
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView
@@ -31,7 +36,7 @@ export default function JournalTimelineScreen() {
         contentContainerStyle={{ paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
       >
-        <Header />
+        <Header total={entries.length} streak={streak} />
         <View style={{ paddingHorizontal: 24 }}>
           {entries.map((e, i) => (
             <EntryRow
@@ -41,7 +46,7 @@ export default function JournalTimelineScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/journal/[id]',
-                  params: { id: String(e.id) },
+                  params: { id: e.id },
                 })
               }
             />
@@ -66,7 +71,30 @@ export default function JournalTimelineScreen() {
   );
 }
 
-function Header() {
+/** Consecutive-days streak counting backward from the most recent entry. */
+function computeStreak(entries: JournalEntry[]): number {
+  if (entries.length === 0) return 0;
+  const ymdInSD = (iso: string) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santo_Domingo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(iso));
+
+  const days = new Set<string>(entries.map((e) => ymdInSD(e.created_at)));
+  let streak = 0;
+  const cursor = new Date();
+  while (true) {
+    const key = ymdInSD(cursor.toISOString());
+    if (!days.has(key)) break;
+    streak += 1;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  return streak;
+}
+
+function Header({ total, streak }: { total: number; streak: number }) {
   const { t } = useTheme();
   return (
     <View style={{ paddingHorizontal: 24, paddingTop: 64, paddingBottom: 16 }}>
@@ -94,8 +122,8 @@ function Header() {
         Cuaderno
       </Text>
       <View style={{ marginTop: 18, flexDirection: 'row', gap: 24 }}>
-        <Stat value="24" label="entradas" />
-        <Stat value="12" label="días seguidos" />
+        <Stat value={String(total)} label={total === 1 ? 'entrada' : 'entradas'} />
+        <Stat value={String(streak)} label={streak === 1 ? 'día seguido' : 'días seguidos'} />
       </View>
     </View>
   );
@@ -137,6 +165,9 @@ function EntryRow({
   onPress: () => void;
 }) {
   const { t } = useTheme();
+  const date = relativeDateLabel(entry.created_at);
+  const time = timeLabel(entry.created_at);
+
   return (
     <Pressable
       onPress={onPress}
@@ -146,7 +177,7 @@ function EntryRow({
       ]}
     >
       <View style={styles.moodCol}>
-        <Text style={{ fontSize: 26, lineHeight: 28 }}>{entry.mood}</Text>
+        <Text style={{ fontSize: 26, lineHeight: 28 }}>{entry.mood ?? '·'}</Text>
         <Text
           style={{
             fontFamily: fontFamily.mono,
@@ -156,7 +187,7 @@ function EntryRow({
             marginTop: 6,
           }}
         >
-          {entry.time}
+          {time}
         </Text>
       </View>
 
@@ -171,20 +202,22 @@ function EntryRow({
             marginBottom: 4,
           }}
         >
-          {entry.date}
+          {date}
         </Text>
-        <Text
-          style={{
-            fontFamily: fontFamily.serifItalic,
-            fontSize: 19,
-            color: t.text,
-            lineHeight: 23,
-            letterSpacing: -0.3,
-            marginBottom: 6,
-          }}
-        >
-          {entry.title}
-        </Text>
+        {entry.title && (
+          <Text
+            style={{
+              fontFamily: fontFamily.serifItalic,
+              fontSize: 19,
+              color: t.text,
+              lineHeight: 23,
+              letterSpacing: -0.3,
+              marginBottom: 6,
+            }}
+          >
+            {entry.title}
+          </Text>
+        )}
         <Text
           numberOfLines={2}
           style={{
@@ -196,30 +229,32 @@ function EntryRow({
         >
           {entry.body}
         </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          {entry.tags.map((tag) => (
-            <View
-              key={tag}
-              style={{
-                paddingVertical: 3,
-                paddingHorizontal: 10,
-                borderRadius: 999,
-                backgroundColor: t.coralTint,
-              }}
-            >
-              <Text
+        {entry.tags.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+            {entry.tags.map((tag) => (
+              <View
+                key={tag}
                 style={{
-                  fontFamily: fontFamily.mono,
-                  fontSize: 10,
-                  letterSpacing: 0.4,
-                  color: t.coral,
+                  paddingVertical: 3,
+                  paddingHorizontal: 10,
+                  borderRadius: 999,
+                  backgroundColor: t.coralTint,
                 }}
               >
-                #{tag}
-              </Text>
-            </View>
-          ))}
-        </View>
+                <Text
+                  style={{
+                    fontFamily: fontFamily.mono,
+                    fontSize: 10,
+                    letterSpacing: 0.4,
+                    color: t.coral,
+                  }}
+                >
+                  #{tag}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </Pressable>
   );

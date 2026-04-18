@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -11,21 +11,44 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
-import { MOCK_JOURNAL_ENTRIES } from '@/src/data/journalEntries';
+import { useJournalEntry } from '@/src/features/journal/useJournalEntry';
+import { useDeleteJournalEntry } from '@/src/features/journal/useDeleteJournalEntry';
+import {
+  relativeDateLabel,
+  timeLabel,
+} from '@/src/features/journal/formatDate';
+import { authErrorMessage } from '@/src/features/auth/errors';
 
 export default function JournalEntryScreen() {
   const { t } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const entry = useMemo(
-    () => MOCK_JOURNAL_ENTRIES.find((e) => String(e.id) === id),
-    [id]
-  );
+  const { data: entry, isLoading } = useJournalEntry(id);
+  const { mutateAsync: deleteEntry, isPending: deleting } =
+    useDeleteJournalEntry();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  if (isLoading) {
+    return (
+      <View style={[styles.root, { backgroundColor: t.bg }]}>
+        <View style={[styles.topBar, { borderBottomColor: t.border }]}>
+          <Pressable onPress={() => router.back()} hitSlop={10}>
+            <Text style={{ fontSize: 20, color: t.text }}>‹</Text>
+          </Pressable>
+          <View />
+        </View>
+      </View>
+    );
+  }
 
   if (!entry) {
     return (
-      <View style={[styles.root, { backgroundColor: t.bg, justifyContent: 'center', alignItems: 'center' }]}>
+      <View
+        style={[
+          styles.root,
+          { backgroundColor: t.bg, justifyContent: 'center', alignItems: 'center' },
+        ]}
+      >
         <Text style={{ fontFamily: fontFamily.sans, fontSize: 14, color: t.textMuted }}>
           Entrada no encontrada
         </Text>
@@ -39,6 +62,7 @@ export default function JournalEntryScreen() {
   }
 
   function confirmDelete() {
+    if (!entry) return;
     setMenuOpen(false);
     Alert.alert(
       'Borrar entrada',
@@ -48,12 +72,22 @@ export default function JournalEntryScreen() {
         {
           text: 'Borrar',
           style: 'destructive',
-          onPress: () => router.back(),
+          onPress: async () => {
+            try {
+              await deleteEntry(entry.id);
+              router.back();
+            } catch (err) {
+              Alert.alert('No se pudo borrar', authErrorMessage(err));
+            }
+          },
         },
       ],
       { cancelable: true }
     );
   }
+
+  const dateLabel = relativeDateLabel(entry.created_at).toUpperCase();
+  const time = timeLabel(entry.created_at);
 
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
@@ -94,9 +128,15 @@ export default function JournalEntryScreen() {
                 <Text style={{ fontSize: 14, color: t.text }}>⇪</Text>
                 <Text style={[styles.menuLabel, { color: t.text }]}>Compartir</Text>
               </Pressable>
-              <Pressable onPress={confirmDelete} style={styles.menuItem}>
+              <Pressable
+                onPress={confirmDelete}
+                disabled={deleting}
+                style={styles.menuItem}
+              >
                 <Text style={{ fontSize: 14, color: t.coral }}>✕</Text>
-                <Text style={[styles.menuLabel, { color: t.coral }]}>Borrar</Text>
+                <Text style={[styles.menuLabel, { color: t.coral }]}>
+                  {deleting ? 'Borrando…' : 'Borrar'}
+                </Text>
               </Pressable>
             </View>
           </Pressable>
@@ -108,25 +148,27 @@ export default function JournalEntryScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.entryDate, { color: t.textSubtle }]}>
-          {entry.date.toUpperCase()} · {entry.time}
+          {dateLabel} · {time}
         </Text>
 
         <View style={[styles.hero, { backgroundColor: t.surfaceSubtle }]}>
-          <Text style={{ fontSize: 64, lineHeight: 68 }}>{entry.mood}</Text>
+          <Text style={{ fontSize: 64, lineHeight: 68 }}>{entry.mood ?? '·'}</Text>
         </View>
 
-        <Text
-          style={{
-            fontFamily: fontFamily.serifItalic,
-            fontSize: 34,
-            lineHeight: 40,
-            letterSpacing: -0.8,
-            color: t.text,
-            marginTop: 24,
-          }}
-        >
-          {entry.title}
-        </Text>
+        {entry.title && (
+          <Text
+            style={{
+              fontFamily: fontFamily.serifItalic,
+              fontSize: 34,
+              lineHeight: 40,
+              letterSpacing: -0.8,
+              color: t.text,
+              marginTop: 24,
+            }}
+          >
+            {entry.title}
+          </Text>
+        )}
 
         <Text
           style={{
@@ -185,8 +227,8 @@ export default function JournalEntryScreen() {
           >
             Contexto
           </Text>
-          <MetaRow label="Mood registrado" value={entry.mood} />
-          <MetaRow label="Momento del día" value={entry.time} />
+          <MetaRow label="Mood registrado" value={entry.mood ?? '·'} />
+          <MetaRow label="Momento del día" value={time} />
           <MetaRow label="Caracteres" value={`${entry.body.length}`} />
         </View>
       </ScrollView>

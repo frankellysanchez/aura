@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,6 +15,8 @@ import { MotiView } from 'moti';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useCreateJournalEntry } from '@/src/features/journal/useCreateJournalEntry';
+import { authErrorMessage } from '@/src/features/auth/errors';
 
 const MOODS = ['😔', '🌧', '⛅', '🌤', '☀️', '✨'];
 
@@ -32,8 +35,27 @@ export default function JournalNewScreen() {
   const [body, setBody] = useState('');
   const [mood, setMood] = useState<string | null>(null);
   const [promptIndex, setPromptIndex] = useState(0);
+  const { mutateAsync: save, isPending: saving } = useCreateJournalEntry();
 
-  const canSave = Boolean(body.trim() || title.trim());
+  const canSave = !saving && Boolean(body.trim() || title.trim());
+
+  async function onSave() {
+    if (!canSave) return;
+    try {
+      await save({
+        mood,
+        title: title.trim() || null,
+        body: body.trim(),
+        // Tags: simple heuristic — pick up any #hashtag in the body
+        tags: Array.from(body.matchAll(/#([\p{L}\d_-]+)/giu)).map((m) =>
+          m[1].toLowerCase()
+        ),
+      });
+      router.back();
+    } catch (err) {
+      Alert.alert('No se pudo guardar', authErrorMessage(err));
+    }
+  }
 
   return (
     <KeyboardAvoidingView
@@ -65,7 +87,7 @@ export default function JournalNewScreen() {
           Nueva entrada
         </Text>
         <Pressable
-          onPress={canSave ? () => router.back() : undefined}
+          onPress={canSave ? onSave : undefined}
           hitSlop={10}
           disabled={!canSave}
         >
@@ -76,7 +98,7 @@ export default function JournalNewScreen() {
               color: canSave ? t.primary : t.textSubtle,
             }}
           >
-            Guardar
+            {saving ? 'Guardando…' : 'Guardar'}
           </Text>
         </Pressable>
       </View>
