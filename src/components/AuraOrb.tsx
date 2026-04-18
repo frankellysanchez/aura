@@ -22,7 +22,32 @@ type Props = {
    * so the component hugs its visual bounds. Useful for tight headers.
    */
   variant?: 'full' | 'compact';
+  /**
+   * 'purple' (default) — the usual lavender sphere, best on cream/neutral
+   *  backgrounds.
+   * 'cream' — peach/cream palette so the orb reads on the brand purple
+   *  gradient used in upsell / feature cards.
+   */
+  tone?: 'purple' | 'cream';
 };
+
+// Palette presets used by the base + accent layers. Keeping them as
+// constants makes it easy to introduce future tones without touching the
+// rendering code.
+const TONES = {
+  purple: {
+    base: ['#c2b7dc', '#a89cc6', '#8b82ac'] as const,
+    haloColor: 'rgba(168,158,198,0.25)',
+    accentWarm: ['rgba(255,190,175,0.42)', 'rgba(255,190,175,0.14)'] as const,
+    accentCool: ['rgba(195,255,220,0.22)', 'rgba(195,255,220,0.08)'] as const,
+  },
+  cream: {
+    base: ['#fff3e5', '#ffd9b8', '#e8a47f'] as const,
+    haloColor: 'rgba(255,220,195,0.4)',
+    accentWarm: ['rgba(255,205,170,0.5)', 'rgba(255,205,170,0.18)'] as const,
+    accentCool: ['rgba(255,240,220,0.55)', 'rgba(255,240,220,0.2)'] as const,
+  },
+} as const;
 
 /**
  * Aura orb — matte pastel sphere.
@@ -43,9 +68,11 @@ export function AuraOrb({
   speed = 1,
   intensity = 1,
   variant = 'full',
+  tone = 'purple',
 }: Props) {
   const clock = useClock();
   const compact = variant === 'compact';
+  const palette = TONES[tone];
 
   const tick = useDerivedValue(() => clock.value / 1000);
   const breath = useDerivedValue(
@@ -124,7 +151,7 @@ export function AuraOrb({
                 <RadialGradient
                   c={vec(cx, cy)}
                   r={radius * 1.5}
-                  colors={['rgba(168,158,198,0.25)', 'transparent']}
+                  colors={[palette.haloColor, 'transparent']}
                   positions={[0, 0.6]}
                 />
                 <BlurMask blur={22} style="normal" />
@@ -140,7 +167,7 @@ export function AuraOrb({
           <RadialGradient
             c={vec(cx, cy)}
             r={radius}
-            colors={['#c2b7dc', '#a89cc6', '#8b82ac']}
+            colors={palette.base as unknown as string[]}
             positions={[0, 0.78, 1]}
           />
         </Circle>
@@ -164,8 +191,8 @@ export function AuraOrb({
             c={vec(cx - radius * 0.32, cy - radius * 0.36)}
             r={radius * 0.78}
             colors={[
-              'rgba(255,190,175,0.42)',
-              'rgba(255,190,175,0.14)',
+              palette.accentWarm[0],
+              palette.accentWarm[1],
               'transparent',
             ]}
             positions={[0, 0.45, 1]}
@@ -173,14 +200,14 @@ export function AuraOrb({
           <BlurMask blur={8} style="normal" />
         </Circle>
 
-        {/* 4. Bottom-right mint glow — same treatment, even softer (lower alpha). */}
+        {/* 4. Bottom-right cool glow — same treatment, even softer (lower alpha). */}
         <Circle cx={cx} cy={cy} r={scaledRadius}>
           <RadialGradient
             c={vec(cx + radius * 0.34, cy + radius * 0.4)}
             r={radius * 0.78}
             colors={[
-              'rgba(195,255,220,0.22)',
-              'rgba(195,255,220,0.08)',
+              palette.accentCool[0],
+              palette.accentCool[1],
               'transparent',
             ]}
             positions={[0, 0.45, 1]}

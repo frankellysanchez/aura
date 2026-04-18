@@ -126,8 +126,8 @@ export default function PracticeScreen() {
           end={{ x: 1, y: 1 }}
           style={{ borderRadius: 28, padding: 22, overflow: 'hidden' }}
         >
-          <View style={{ position: 'absolute', right: -30, bottom: -30, opacity: 0.5 }}>
-            <AuraOrb size={140} intensity={1.3} />
+          <View style={{ position: 'absolute', right: -30, bottom: -30, opacity: 0.95 }}>
+            <AuraOrb size={140} intensity={1.3} tone="cream" />
           </View>
           <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1.4, opacity: 0.8, color: '#fff', textTransform: 'uppercase' }}>
             Destacado hoy

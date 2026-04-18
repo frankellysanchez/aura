@@ -208,8 +208,8 @@ export default function ProfileScreen() {
           end={{ x: 1, y: 1 }}
           style={{ borderRadius: 22, padding: 20, overflow: 'hidden', position: 'relative' }}
         >
-          <View style={{ position: 'absolute', right: -30, top: -30, opacity: 0.4 }}>
-            <AuraOrb size={120} intensity={1.2} />
+          <View style={{ position: 'absolute', right: -30, top: -30, opacity: 0.95 }}>
+            <AuraOrb size={120} intensity={1.2} tone="cream" />
           </View>
           <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1.4, opacity: 0.85, color: '#fff', textTransform: 'uppercase' }}>
             Plus
