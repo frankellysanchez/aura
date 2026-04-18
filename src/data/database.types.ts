@@ -291,6 +291,8 @@ export type Database = {
           onboarding_data: Json | null
           plan: string
           pronoun: string | null
+          reminder_hour: number
+          reminders_enabled: boolean
           timezone: string
           updated_at: string
           voice: string
@@ -305,6 +307,8 @@ export type Database = {
           onboarding_data?: Json | null
           plan?: string
           pronoun?: string | null
+          reminder_hour?: number
+          reminders_enabled?: boolean
           timezone?: string
           updated_at?: string
           voice?: string
@@ -319,6 +323,8 @@ export type Database = {
           onboarding_data?: Json | null
           plan?: string
           pronoun?: string | null
+          reminder_hour?: number
+          reminders_enabled?: boolean
           timezone?: string
           updated_at?: string
           voice?: string

@@ -40,7 +40,13 @@
         }
       ],
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#A084D4"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

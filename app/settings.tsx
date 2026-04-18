@@ -1,5 +1,16 @@
-import React, { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -10,6 +21,15 @@ import { useRouter } from 'expo-router';
 import { useTheme, type ThemeMode } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useSignOut } from '@/src/features/auth/useSignOut';
+import { useDeleteAccount } from '@/src/features/auth/useDeleteAccount';
+import { useProfile } from '@/src/features/profile/useProfile';
+import { useUpdateProfile } from '@/src/features/profile/useUpdateProfile';
+import { useExportData } from '@/src/features/profile/useExportData';
+import {
+  cancelDailyReminder,
+  requestNotificationPermission,
+  scheduleDailyReminder,
+} from '@/src/lib/notifications';
 
 /**
  * Item-level mock handlers. Each shows a short toast-style Alert so the tap
@@ -26,11 +46,7 @@ const MOCK_MESSAGES: Record<string, { title: string; body: string }> = {
   },
   data: {
     title: 'Datos y privacidad',
-    body: 'MiTerapia cifra tus datos de extremo a extremo. Tú decides qué se comparte y con quién.',
-  },
-  export: {
-    title: 'Exportar mis datos',
-    body: 'Recibirás un correo con un .zip de tus entradas, check-ins y conversaciones.',
+    body: 'MiTerapia cifra tus datos en tránsito y los almacena en servidores privados. Tú decides qué se comparte y con quién.',
   },
   lang: {
     title: 'Idioma',
@@ -76,7 +92,7 @@ const GROUPS: Group[] = [
   {
     title: 'Notificaciones',
     items: [
-      { id: 'daily', label: 'Recordatorio diario', sub: '21:00', toggle: true, initialOn: true, icon: '🔔' },
+      { id: 'daily', label: 'Recordatorio diario', toggle: true, initialOn: false, icon: '🔔' },
       { id: 'aura', label: 'Mensajes de Aura', toggle: true, initialOn: true, icon: '💬' },
       { id: 'weekly', label: 'Resumen semanal', sub: 'Domingos', toggle: true, initialOn: false, icon: '📊' },
     ],
@@ -86,7 +102,7 @@ const GROUPS: Group[] = [
     items: [
       { id: 'biom', label: 'Bloqueo con Face ID', toggle: true, initialOn: true, icon: '🛡' },
       { id: 'data', label: 'Datos y privacidad', icon: '🔐' },
-      { id: 'export', label: 'Exportar mis datos', icon: '⤓' },
+      { id: 'export', label: 'Exportar mis datos', sub: 'Descarga un .json con todo tu contenido', icon: '⤓' },
     ],
   },
   {
@@ -119,15 +135,65 @@ export default function SettingsScreen() {
   const router = useRouter();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const { signOut } = useSignOut();
+  const { data: profile } = useProfile();
+  const { mutateAsync: updateProfile } = useUpdateProfile();
+  const { mutateAsync: deleteAccount, isPending: deleting } = useDeleteAccount();
+  const { mutateAsync: exportData, isPending: exporting } = useExportData();
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
-  // Build toggles state from initial values once
-  const initialToggles: Record<string, boolean> = {};
-  for (const g of GROUPS) {
-    for (const it of g.items) {
-      if (it.toggle) initialToggles[it.id] = it.initialOn ?? false;
+  const onExport = async () => {
+    try {
+      await exportData();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'error';
+      Alert.alert('No pudimos exportar tus datos', msg);
     }
-  }
+  };
+
+  // Initial toggle state comes from hardcoded item defaults; the daily
+  // reminder is overridden by the profile's real value when it arrives.
+  const initialToggles: Record<string, boolean> = useMemo(() => {
+    const acc: Record<string, boolean> = {};
+    for (const g of GROUPS) {
+      for (const it of g.items) {
+        if (it.toggle) acc[it.id] = it.initialOn ?? false;
+      }
+    }
+    return acc;
+  }, []);
   const [toggles, setToggles] = useState(initialToggles);
+
+  // Sync daily reminder toggle with the profile once it loads
+  const remindersOn = profile?.reminders_enabled ?? false;
+  const reminderHour = profile?.reminder_hour ?? 20;
+  useEffect(() => {
+    setToggles((prev) =>
+      prev.daily === remindersOn ? prev : { ...prev, daily: remindersOn }
+    );
+  }, [remindersOn]);
+
+  const onToggleDaily = async () => {
+    const next = !remindersOn;
+    if (next) {
+      const ok = await requestNotificationPermission();
+      if (!ok) {
+        Alert.alert(
+          'Permiso denegado',
+          'Activa las notificaciones de MiTerapia desde Configuración de tu teléfono para recibir recordatorios.'
+        );
+        return;
+      }
+      await scheduleDailyReminder(reminderHour);
+    } else {
+      await cancelDailyReminder();
+    }
+    try {
+      await updateProfile({ reminders_enabled: next });
+    } catch (err) {
+      Alert.alert('Recordatorios', 'No pudimos guardar tu preferencia.');
+      if (next) await cancelDailyReminder();
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -183,7 +249,13 @@ export default function SettingsScreen() {
             >
               {g.items.map((it, i) => {
                 const subOverride =
-                  it.id === 'theme' ? THEME_LABEL[mode] : undefined;
+                  it.id === 'theme'
+                    ? THEME_LABEL[mode]
+                    : it.id === 'daily'
+                      ? remindersOn
+                        ? `Todos los días a las ${String(reminderHour).padStart(2, '0')}:00`
+                        : 'Desactivado'
+                      : undefined;
                 const mock = MOCK_MESSAGES[it.id];
                 const onPress =
                   it.id === 'profile'
@@ -192,18 +264,26 @@ export default function SettingsScreen() {
                       ? () => setAppearanceOpen(true)
                       : it.id === 'states'
                         ? () => router.push('/states-demo')
-                        : mock
-                          ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
-                          : undefined;
+                        : it.id === 'export'
+                          ? onExport
+                          : mock
+                            ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
+                            : undefined;
+                const onToggle =
+                  it.id === 'daily'
+                    ? onToggleDaily
+                    : () =>
+                        setToggles((prev) => ({
+                          ...prev,
+                          [it.id]: !prev[it.id],
+                        }));
                 return (
                   <Row
                     key={it.id}
                     item={{ ...it, sub: subOverride ?? it.sub }}
                     isFirst={i === 0}
                     toggleOn={toggles[it.id]}
-                    onToggle={() =>
-                      setToggles((prev) => ({ ...prev, [it.id]: !prev[it.id] }))
-                    }
+                    onToggle={onToggle}
                     onPress={onPress}
                   />
                 );
@@ -251,6 +331,29 @@ export default function SettingsScreen() {
           </Text>
         </Pressable>
 
+        <Pressable
+          onPress={() => setDeleteOpen(true)}
+          style={{
+            paddingVertical: 14,
+            borderRadius: 16,
+            marginTop: 10,
+            backgroundColor: 'transparent',
+            borderWidth: 1,
+            borderColor: t.coral + '55',
+            alignItems: 'center',
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: fontFamily.sansMedium,
+              fontSize: 13,
+              color: t.coral,
+            }}
+          >
+            Eliminar cuenta
+          </Text>
+        </Pressable>
+
         <Text
           style={{
             marginTop: 30,
@@ -265,6 +368,22 @@ export default function SettingsScreen() {
         </Text>
       </ScrollView>
 
+      <DeleteAccountSheet
+        visible={deleteOpen}
+        deleting={deleting}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={async () => {
+          try {
+            await deleteAccount();
+            setDeleteOpen(false);
+            router.replace('/signin');
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'error';
+            Alert.alert('No pudimos eliminar la cuenta', msg);
+          }
+        }}
+      />
+
       <AppearanceSheet
         visible={appearanceOpen}
         current={mode}
@@ -275,6 +394,140 @@ export default function SettingsScreen() {
         onClose={() => setAppearanceOpen(false)}
       />
     </View>
+  );
+}
+
+function DeleteAccountSheet({
+  visible,
+  deleting,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  deleting: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTheme();
+  const [typed, setTyped] = useState('');
+  const CONFIRM_WORD = 'ELIMINAR';
+  const matches = typed.trim().toUpperCase() === CONFIRM_WORD;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.backdrop}
+      >
+        <Pressable style={styles.backdrop} onPress={onClose}>
+          <Pressable
+            style={[
+              styles.sheet,
+              { backgroundColor: t.surface, borderColor: t.border },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.sheetHandle} />
+            <Text
+              style={{
+                fontFamily: fontFamily.serifItalic,
+                fontSize: 24,
+                color: t.text,
+                textAlign: 'center',
+                marginBottom: 6,
+              }}
+            >
+              Eliminar cuenta
+            </Text>
+            <Text
+              style={{
+                fontFamily: fontFamily.sans,
+                fontSize: 13,
+                color: t.textMuted,
+                textAlign: 'center',
+                lineHeight: 20,
+                marginBottom: 18,
+              }}
+            >
+              Esto borra tu perfil, diario, check-ins, ejercicios y
+              conversaciones con Aura de forma permanente. No hay manera
+              de recuperarlo.
+            </Text>
+            <Text
+              style={{
+                fontFamily: fontFamily.mono,
+                fontSize: 10,
+                letterSpacing: 1,
+                color: t.textSubtle,
+                textTransform: 'uppercase',
+                marginBottom: 8,
+              }}
+            >
+              Escribe {CONFIRM_WORD} para confirmar
+            </Text>
+            <TextInput
+              value={typed}
+              onChangeText={setTyped}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder={CONFIRM_WORD}
+              placeholderTextColor={t.textSubtle}
+              style={{
+                fontFamily: fontFamily.sansMedium,
+                fontSize: 14,
+                color: t.text,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                borderRadius: 12,
+                backgroundColor: t.bgSubtle,
+                borderWidth: 1,
+                borderColor: t.border,
+                marginBottom: 14,
+              }}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Pressable
+                onPress={onClose}
+                disabled={deleting}
+                style={{
+                  flex: 1,
+                  paddingVertical: 14,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: t.border,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: t.text, fontFamily: fontFamily.sansMedium }}>
+                  Cancelar
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={onConfirm}
+                disabled={!matches || deleting}
+                style={{
+                  flex: 1,
+                  paddingVertical: 14,
+                  borderRadius: 14,
+                  backgroundColor: matches ? t.coral : t.surfaceSubtle,
+                  alignItems: 'center',
+                  opacity: deleting ? 0.6 : 1,
+                }}
+              >
+                <Text
+                  style={{
+                    color: matches ? '#fff' : t.textMuted,
+                    fontFamily: fontFamily.sansSemiBold,
+                  }}
+                >
+                  {deleting ? 'Eliminando…' : 'Eliminar para siempre'}
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
