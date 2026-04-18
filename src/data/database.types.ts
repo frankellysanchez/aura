@@ -64,16 +64,19 @@ export type Database = {
       }
       aura_rate_limits: {
         Row: {
+          endpoint: string
           request_count: number
           user_id: string
           window_start: string
         }
         Insert: {
+          endpoint?: string
           request_count?: number
           user_id: string
           window_start?: string
         }
         Update: {
+          endpoint?: string
           request_count?: number
           user_id?: string
           window_start?: string
@@ -296,6 +299,7 @@ export type Database = {
           timezone: string
           updated_at: string
           voice: string
+          voice_narration_enabled: boolean
         }
         Insert: {
           avatar_url?: string | null
@@ -312,6 +316,7 @@ export type Database = {
           timezone?: string
           updated_at?: string
           voice?: string
+          voice_narration_enabled?: boolean
         }
         Update: {
           avatar_url?: string | null
@@ -328,6 +333,7 @@ export type Database = {
           timezone?: string
           updated_at?: string
           voice?: string
+          voice_narration_enabled?: boolean
         }
         Relationships: []
       }
@@ -472,9 +478,6 @@ export const Constants = {
 
 // -----------------------------------------------------------------------
 // Hand-maintained value unions layered on top of the generated Row types.
-// The underlying columns are TEXT + CHECK constraints (not PostgreSQL
-// enums), so `supabase gen types` emits `string` for them. Narrowing here
-// keeps UI components from accepting invalid values at the type level.
 // -----------------------------------------------------------------------
 
 export type Plan = 'free' | 'plus' | 'pro';
@@ -483,7 +486,6 @@ export type MessageRole = 'user' | 'aura';
 export type GoalCadence = 'Diario' | 'Semanal' | 'Mensual';
 export type GoalTone = 'primary' | 'sage' | 'coral';
 
-/** Shape of the intro quiz answers stashed in profiles.onboarding_data. */
 export type OnboardingData = {
   mood: string;
   reasons: string[];

@@ -13,6 +13,8 @@ import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCreateExerciseSession } from '@/src/features/exercise/useCreateExerciseSession';
+import { useProfile } from '@/src/features/profile/useProfile';
+import { setNarrationEnabled, speak, stopSpeaking } from '@/src/lib/speech';
 
 type ScanStep = { label: string; guide: string; seconds: number };
 
@@ -120,6 +122,12 @@ export default function BodyScanScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const exerciseId = params.id ?? 'body-scan';
   const { mutate: saveSession } = useCreateExerciseSession();
+  const { data: profile } = useProfile();
+
+  // Respect the user's narration preference before we start speaking.
+  useEffect(() => {
+    setNarrationEnabled(profile?.voice_narration_enabled ?? true);
+  }, [profile?.voice_narration_enabled]);
 
   const [playing, setPlaying] = useState(true);
   const [stepIndex, setStepIndex] = useState(0);
@@ -166,18 +174,24 @@ export default function BodyScanScreen() {
     };
   }, [stepIndex, playing, router, persistSession, step.seconds]);
 
-  // Haptic + subtle orb pulse on each new step (skip t=0).
-  const firstStepRef = useRef(true);
+  // Haptic + subtle orb pulse + TTS narration on each new step (skip
+  // nothing — we want the very first step to also be spoken).
   useEffect(() => {
-    if (firstStepRef.current) {
-      firstStepRef.current = false;
-      return;
-    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     orbScale.value = withTiming(1.08, { duration: 400 }, () => {
       orbScale.value = withTiming(0.95, { duration: 800 });
     });
-  }, [stepIndex, orbScale]);
+    // Narrate the guide text. Aura speaks so the user can close their
+    // eyes and follow along.
+    speak(`${step.label}. ${step.guide}`);
+  }, [stepIndex, orbScale, step.label, step.guide]);
+
+  // Stop mid-utterance when the user pauses or leaves the screen.
+  useEffect(() => {
+    if (!playing) stopSpeaking();
+  }, [playing]);
+
+  useEffect(() => () => stopSpeaking(), []);
 
   // Elapsed tick — also drives the progress bar.
   useEffect(() => {

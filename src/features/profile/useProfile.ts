@@ -16,7 +16,7 @@ export function useProfile() {
       const { data, error } = await supabase
         .from('profiles')
         .select(
-          'id, name, pronoun, bio, avatar_url, plan, voice, timezone, onboarding_completed, onboarding_data, reminders_enabled, reminder_hour, created_at, updated_at'
+          'id, name, pronoun, bio, avatar_url, plan, voice, timezone, onboarding_completed, onboarding_data, reminders_enabled, reminder_hour, voice_narration_enabled, created_at, updated_at'
         )
         .eq('id', user.id)
         .maybeSingle();

@@ -14,6 +14,8 @@ import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCreateExerciseSession } from '@/src/features/exercise/useCreateExerciseSession';
+import { useProfile } from '@/src/features/profile/useProfile';
+import { setNarrationEnabled, speak, stopSpeaking } from '@/src/lib/speech';
 
 type Phase = 'inhale' | 'hold' | 'exhale';
 type Rhythm = 'classic' | 'sleep';
@@ -51,6 +53,12 @@ export default function BreathingPlayerScreen() {
   const totalSecs = totalCycles * cycleSecs;
 
   const { mutate: saveSession } = useCreateExerciseSession();
+  const { data: profile } = useProfile();
+
+  useEffect(() => {
+    setNarrationEnabled(profile?.voice_narration_enabled ?? true);
+  }, [profile?.voice_narration_enabled]);
+
   const [playing, setPlaying] = useState(true);
   const [phase, setPhase] = useState<Phase>('inhale');
   const [cycle, setCycle] = useState(1);
@@ -96,17 +104,20 @@ export default function BreathingPlayerScreen() {
     });
   }, [phase, scale, durations]);
 
-  // Fire a light haptic pulse whenever the phase flips so the user can
-  // follow the exercise with eyes closed. Skipping on first mount
-  // ('inhale' is already the default) to avoid a buzz at t=0.
-  const firstPhaseRef = useRef(true);
+  // Fire a light haptic pulse + voice cue whenever the phase flips so
+  // the user can follow with eyes closed. The TTS call says just the
+  // phase label ('Inhala' / 'Sostén' / 'Exhala') — short and non-
+  // intrusive during breathwork.
   useEffect(() => {
-    if (firstPhaseRef.current) {
-      firstPhaseRef.current = false;
-      return;
-    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    speak(LABELS[phase]);
   }, [phase]);
+
+  useEffect(() => {
+    if (!playing) stopSpeaking();
+  }, [playing]);
+
+  useEffect(() => () => stopSpeaking(), []);
 
   // Advance phases
   useEffect(() => {

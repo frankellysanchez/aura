@@ -31,6 +31,7 @@ import {
   scheduleDailyReminder,
   sendTestNotification,
 } from '@/src/lib/notifications';
+import { setNarrationEnabled, speak } from '@/src/lib/speech';
 
 /**
  * Item-level mock handlers. Each shows a short toast-style Alert so the tap
@@ -92,6 +93,7 @@ const GROUPS: Group[] = [
       { id: 'daily', label: 'Recordatorio diario', toggle: true, initialOn: false, icon: '🔔' },
       { id: 'aura', label: 'Mensajes de Aura', toggle: true, initialOn: true, icon: '💬' },
       { id: 'weekly', label: 'Resumen semanal', sub: 'Domingos', toggle: true, initialOn: false, icon: '📊' },
+      { id: 'narration', label: 'Narración por voz', sub: 'Aura lee los ejercicios en voz alta', toggle: true, initialOn: true, icon: '🎙' },
       { id: 'testnotif', label: 'Enviar prueba', sub: 'Llega en unos segundos', icon: '✉' },
     ],
   },
@@ -179,14 +181,34 @@ export default function SettingsScreen() {
   }, []);
   const [toggles, setToggles] = useState(initialToggles);
 
-  // Sync daily reminder toggle with the profile once it loads
+  // Sync daily reminder + narration toggles with the profile
   const remindersOn = profile?.reminders_enabled ?? false;
   const reminderHour = profile?.reminder_hour ?? 20;
+  const narrationOn = profile?.voice_narration_enabled ?? true;
   useEffect(() => {
     setToggles((prev) =>
-      prev.daily === remindersOn ? prev : { ...prev, daily: remindersOn }
+      prev.daily === remindersOn && prev.narration === narrationOn
+        ? prev
+        : { ...prev, daily: remindersOn, narration: narrationOn }
     );
-  }, [remindersOn]);
+    // Mirror narration into the in-memory speech helper so speak() is
+    // silent across the app when the user has it off.
+    setNarrationEnabled(narrationOn);
+  }, [remindersOn, narrationOn]);
+
+  const onToggleNarration = async () => {
+    const next = !narrationOn;
+    setNarrationEnabled(next);
+    if (next) {
+      // Give the user an instant sample so they know what it sounds like.
+      speak('Así sonará Aura durante tus ejercicios.');
+    }
+    try {
+      await updateProfile({ voice_narration_enabled: next });
+    } catch {
+      Alert.alert('Narración', 'No pudimos guardar tu preferencia.');
+    }
+  };
 
   const onToggleDaily = async () => {
     const next = !remindersOn;
@@ -299,11 +321,13 @@ export default function SettingsScreen() {
                 const onToggle =
                   it.id === 'daily'
                     ? onToggleDaily
-                    : () =>
-                        setToggles((prev) => ({
-                          ...prev,
-                          [it.id]: !prev[it.id],
-                        }));
+                    : it.id === 'narration'
+                      ? onToggleNarration
+                      : () =>
+                          setToggles((prev) => ({
+                            ...prev,
+                            [it.id]: !prev[it.id],
+                          }));
                 return (
                   <Row
                     key={it.id}
