@@ -65,10 +65,6 @@ const MOCK_MESSAGES: Record<string, { title: string; body: string }> = {
     title: 'Enviar comentarios',
     body: 'Aura lee cada comentario. Gracias por ayudarnos a crecer.',
   },
-  tos: {
-    title: 'Términos y privacidad',
-    body: 'Link a miterapia.ai/terms y miterapia.ai/privacy cuando estén publicados.',
-  },
 };
 
 type Item = {
@@ -120,7 +116,8 @@ const GROUPS: Group[] = [
     items: [
       { id: 'help', label: 'Centro de ayuda', icon: '?' },
       { id: 'feedback', label: 'Enviar comentarios', icon: '💌' },
-      { id: 'tos', label: 'Términos y privacidad', icon: '📄' },
+      { id: 'terms', label: 'Términos de uso', icon: '📄' },
+      { id: 'privacy', label: 'Política de privacidad', icon: '🔐' },
       { id: 'states', label: 'Vista previa de estados', sub: 'Preview de empty/loading/error', icon: '◇' },
     ],
   },
@@ -287,9 +284,13 @@ export default function SettingsScreen() {
                           ? onExport
                           : it.id === 'testnotif'
                             ? onSendTest
-                            : mock
-                              ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
-                              : undefined;
+                            : it.id === 'terms'
+                              ? () => router.push('/legal/terms')
+                              : it.id === 'privacy'
+                                ? () => router.push('/legal/privacy')
+                                : mock
+                                  ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
+                                  : undefined;
                 const onToggle =
                   it.id === 'daily'
                     ? onToggleDaily
