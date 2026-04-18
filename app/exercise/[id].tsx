@@ -13,9 +13,9 @@ type Step = { n: string; t: string };
 type ExerciseContent = {
   title: string;
   category: string;
-  duration: string;
+  /** Minutes; shown to the user and used to derive the player's cycle count. */
+  minutes: number;
   level: string;
-  cycles: string;
   summary: string;
   steps: Step[];
   benefits: string[];
@@ -25,9 +25,8 @@ const EXERCISES: Record<string, ExerciseContent> = {
   '4-7-8': {
     title: 'Respiración 4-7-8',
     category: 'Respiración · Ansiedad',
-    duration: '5 min',
+    minutes: 5,
     level: 'Fácil',
-    cycles: '8 ciclos',
     summary:
       'Técnica desarrollada por el Dr. Andrew Weil. Actúa como un tranquilizante natural del sistema nervioso, ayudándote a calmar la ansiedad en minutos.',
     steps: [
@@ -37,7 +36,82 @@ const EXERCISES: Record<string, ExerciseContent> = {
     ],
     benefits: ['Reduce ansiedad', 'Mejora el sueño', 'Calma la mente', 'Baja el ritmo cardíaco'],
   },
+  'body-scan': {
+    title: 'Body Scan',
+    category: 'Meditación · Presencia',
+    minutes: 12,
+    level: 'Intermedio',
+    summary:
+      'Recorre tu cuerpo de la cabeza a los pies, notando cada zona sin juzgar. Suelta la tensión acumulada y vuelve al presente.',
+    steps: [
+      { n: '01', t: 'Acuéstate o siéntate cómoda y cierra los ojos' },
+      { n: '02', t: 'Lleva la atención a la coronilla y baja lentamente' },
+      { n: '03', t: 'Nota cada tensión sin cambiarla, solo acompáñala' },
+    ],
+    benefits: ['Reduce tensión física', 'Mejora la conciencia corporal', 'Relaja el sistema nervioso', 'Prepara el sueño'],
+  },
+  gratitude: {
+    title: 'Gratitud diaria',
+    category: 'Journaling · Bienestar',
+    minutes: 8,
+    level: 'Fácil',
+    summary:
+      'Un momento para detenerte y nombrar tres cosas, por pequeñas que sean, por las que te sientes agradecida hoy.',
+    steps: [
+      { n: '01', t: 'Toma aire profundo y relaja los hombros' },
+      { n: '02', t: 'Piensa en tres cosas buenas del día' },
+      { n: '03', t: 'Escríbelas en tu diario sin editarlas' },
+    ],
+    benefits: ['Mejora el ánimo', 'Cambia el foco mental', 'Fomenta la autoestima', 'Relativiza lo difícil'],
+  },
+  'cbt-thoughts': {
+    title: 'Pensamientos negativos',
+    category: 'CBT · Reestructuración',
+    minutes: 15,
+    level: 'Avanzado',
+    summary:
+      'Identifica un pensamiento que te pesa, examínalo como evidencia en un juicio y construye una versión más realista y amable.',
+    steps: [
+      { n: '01', t: 'Escribe el pensamiento tal cual te aparece' },
+      { n: '02', t: 'Busca evidencia a favor y en contra' },
+      { n: '03', t: 'Redacta un pensamiento alternativo más balanceado' },
+    ],
+    benefits: ['Reduce rumiación', 'Mejora el ánimo', 'Fortalece la autocompasión', 'Herramienta para crisis'],
+  },
+  'sleep-relax': {
+    title: 'Relajación para dormir',
+    category: 'Sueño · Descanso',
+    minutes: 18,
+    level: 'Fácil',
+    summary:
+      'Una secuencia suave para soltar el día y preparar el cuerpo para el descanso profundo. Ideal justo antes de apagar la luz.',
+    steps: [
+      { n: '01', t: 'Acuéstate en tu cama, sin pantallas' },
+      { n: '02', t: 'Respira lento contando hasta 6 al exhalar' },
+      { n: '03', t: 'Recorre el cuerpo relajando cada grupo muscular' },
+    ],
+    benefits: ['Facilita conciliar el sueño', 'Baja cortisol', 'Reduce la rumiación nocturna', 'Mejora la calidad del sueño'],
+  },
+  '5-4-3-2-1': {
+    title: 'Anclaje 5-4-3-2-1',
+    category: 'Ansiedad · Presente',
+    minutes: 4,
+    level: 'Fácil',
+    summary:
+      'Una técnica de anclaje sensorial para volver al aquí y ahora cuando la ansiedad se dispara. Usa los cinco sentidos.',
+    steps: [
+      { n: '01', t: 'Nombra 5 cosas que puedes ver' },
+      { n: '02', t: '4 que puedes tocar, 3 que puedes oír' },
+      { n: '03', t: '2 que puedes oler, 1 que puedes saborear' },
+    ],
+    benefits: ['Corta ataques de ansiedad', 'Devuelve al presente', 'Calma el sistema nervioso', 'Fácil de usar en público'],
+  },
 };
+
+const PHASE_SECONDS = 4 + 7 + 8; // one 4-7-8 breathing cycle lasts 19s
+function cyclesForMinutes(minutes: number): number {
+  return Math.max(3, Math.ceil((minutes * 60) / PHASE_SECONDS));
+}
 
 export default function ExerciseDetailScreen() {
   const { t } = useTheme();
@@ -103,9 +177,9 @@ export default function ExerciseDetailScreen() {
 
           <View style={styles.statsRow}>
             {[
-              [exercise.duration, 'Duración'],
+              [`${exercise.minutes} min`, 'Duración'],
               [exercise.level, 'Nivel'],
-              [exercise.cycles, 'Total'],
+              [`${cyclesForMinutes(exercise.minutes)} ciclos`, 'Total'],
             ].map(([v, l]) => (
               <View key={l}>
                 <Text
@@ -219,7 +293,10 @@ export default function ExerciseDetailScreen() {
             onPress={() =>
               router.push({
                 pathname: '/exercise/play',
-                params: { id: id ?? '4-7-8' },
+                params: {
+                  id: id ?? '4-7-8',
+                  cycles: String(cyclesForMinutes(exercise.minutes)),
+                },
               })
             }
           >

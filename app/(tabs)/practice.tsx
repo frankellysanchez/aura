@@ -9,6 +9,7 @@ import { fontFamily } from '@/src/theme/typography';
 
 type Tone = 'primary' | 'sage' | 'coral';
 type Exercise = {
+  slug: string;
   title: string;
   cat: string;
   time: number;
@@ -18,12 +19,12 @@ type Exercise = {
 };
 
 const EXERCISES: Exercise[] = [
-  { title: 'Respiración 4-7-8', cat: 'Respiración', time: 5, level: 'Principiante', tone: 'sage', icon: '🌬' },
-  { title: 'Body Scan', cat: 'Meditación', time: 12, level: 'Intermedio', tone: 'primary', icon: '⊙' },
-  { title: 'Gratitud diaria', cat: 'Journaling', time: 8, level: 'Principiante', tone: 'coral', icon: '♥' },
-  { title: 'Pensamientos negativos', cat: 'CBT', time: 15, level: 'Avanzado', tone: 'primary', icon: '◈' },
-  { title: 'Relajación para dormir', cat: 'Sueño', time: 18, level: 'Principiante', tone: 'sage', icon: '☾' },
-  { title: 'Anclaje 5-4-3-2-1', cat: 'Ansiedad', time: 4, level: 'Principiante', tone: 'coral', icon: '⚓' },
+  { slug: '4-7-8',         title: 'Respiración 4-7-8',      cat: 'Respiración', time: 5,  level: 'Principiante', tone: 'sage',    icon: '🌬' },
+  { slug: 'body-scan',     title: 'Body Scan',              cat: 'Meditación',  time: 12, level: 'Intermedio',   tone: 'primary', icon: '⊙' },
+  { slug: 'gratitude',     title: 'Gratitud diaria',        cat: 'Journaling',  time: 8,  level: 'Principiante', tone: 'coral',   icon: '♥' },
+  { slug: 'cbt-thoughts',  title: 'Pensamientos negativos', cat: 'CBT',         time: 15, level: 'Avanzado',     tone: 'primary', icon: '◈' },
+  { slug: 'sleep-relax',   title: 'Relajación para dormir', cat: 'Sueño',       time: 18, level: 'Principiante', tone: 'sage',    icon: '☾' },
+  { slug: '5-4-3-2-1',     title: 'Anclaje 5-4-3-2-1',      cat: 'Ansiedad',    time: 4,  level: 'Principiante', tone: 'coral',   icon: '⚓' },
 ];
 
 const FILTERS = ['Todos', 'Respiración', 'Meditación', 'CBT', 'Sueño', 'Ansiedad'];
@@ -141,7 +142,7 @@ export default function PracticeScreen() {
             onPress={() =>
               router.push({
                 pathname: '/exercise/play',
-                params: { id: '4-7-8' },
+                params: { id: '4-7-8', cycles: '3' },
               })
             }
             style={{
@@ -199,10 +200,10 @@ export default function PracticeScreen() {
         </View>
       ) : (
       <View style={{ paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {filtered.map((e, i) => (
+        {filtered.map((e) => (
           <Pressable
-            key={i}
-            onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: '4-7-8' } })}
+            key={e.slug}
+            onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.slug } })}
             style={{
               width: '48%',
               backgroundColor: t.surface,

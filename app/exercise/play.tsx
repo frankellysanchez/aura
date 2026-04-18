@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -21,15 +21,20 @@ const LABELS: Record<Phase, string> = {
   hold: 'Sostén',
   exhale: 'Exhala',
 };
-const TOTAL_CYCLES = 8;
+const DEFAULT_CYCLES = 8;
 const CYCLE_SECS = DURATIONS.inhale + DURATIONS.hold + DURATIONS.exhale;
-const TOTAL_SECS = TOTAL_CYCLES * CYCLE_SECS;
 
 export default function BreathingPlayerScreen() {
   const { t } = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const exerciseId = id ?? '4-7-8';
+  const params = useLocalSearchParams<{ id?: string; cycles?: string }>();
+  const exerciseId = params.id ?? '4-7-8';
+  const totalCycles = useMemo(() => {
+    const parsed = Number.parseInt(params.cycles ?? '', 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_CYCLES;
+  }, [params.cycles]);
+  const totalSecs = totalCycles * CYCLE_SECS;
+
   const { mutate: saveSession } = useCreateExerciseSession();
   const [playing, setPlaying] = useState(true);
   const [phase, setPhase] = useState<Phase>('inhale');
@@ -78,8 +83,8 @@ export default function BreathingPlayerScreen() {
       if (phase === 'inhale') setPhase('hold');
       else if (phase === 'hold') setPhase('exhale');
       else {
-        if (cycle >= TOTAL_CYCLES) {
-          persistSession(TOTAL_CYCLES, Math.round(elapsed));
+        if (cycle >= totalCycles) {
+          persistSession(totalCycles, Math.round(elapsed));
           router.back();
           return;
         }
@@ -90,7 +95,7 @@ export default function BreathingPlayerScreen() {
     return () => {
       if (phaseTimer.current) clearTimeout(phaseTimer.current);
     };
-  }, [phase, playing, cycle, router, elapsed, persistSession]);
+  }, [phase, playing, cycle, router, elapsed, persistSession, totalCycles]);
 
   // Elapsed timer
   useEffect(() => {
@@ -113,8 +118,8 @@ export default function BreathingPlayerScreen() {
 
   const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
   const ss = String(Math.floor(elapsed % 60)).padStart(2, '0');
-  const tm = String(Math.floor(TOTAL_SECS / 60)).padStart(2, '0');
-  const ts = String(Math.floor(TOTAL_SECS % 60)).padStart(2, '0');
+  const tm = String(Math.floor(totalSecs / 60)).padStart(2, '0');
+  const ts = String(Math.floor(totalSecs % 60)).padStart(2, '0');
 
   return (
     <View style={{ flex: 1 }}>
@@ -156,7 +161,7 @@ export default function BreathingPlayerScreen() {
             textTransform: 'uppercase',
           }}
         >
-          Ciclo {cycle} / {TOTAL_CYCLES}
+          Ciclo {cycle} / {totalCycles}
         </Text>
         <View style={{ width: 40 }} />
       </View>
@@ -215,18 +220,29 @@ export default function BreathingPlayerScreen() {
             end={{ x: 1, y: 0 }}
             style={{
               height: '100%',
-              width: `${(elapsed / TOTAL_SECS) * 100}%`,
+              width: `${Math.min(100, (elapsed / totalSecs) * 100)}%`,
               borderRadius: 2,
             }}
           />
         </View>
         <Pressable
           onPress={() => setPlaying((p) => !p)}
+          accessibilityLabel={playing ? 'Pausar' : 'Reanudar'}
           style={[styles.playBtn, { backgroundColor: t.text }]}
         >
-          <Text style={{ color: t.bg, fontSize: 20, lineHeight: 20 }}>
-            {playing ? '⏸' : '▶'}
-          </Text>
+          {playing ? (
+            <View style={styles.pauseIcon}>
+              <View style={[styles.pauseBar, { backgroundColor: t.bg }]} />
+              <View style={[styles.pauseBar, { backgroundColor: t.bg }]} />
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.playIcon,
+                { borderLeftColor: t.bg },
+              ]}
+            />
+          )}
         </Pressable>
       </View>
     </View>
@@ -299,5 +315,24 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pauseIcon: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  pauseBar: {
+    width: 5,
+    height: 22,
+    borderRadius: 2,
+  },
+  playIcon: {
+    width: 0,
+    height: 0,
+    marginLeft: 4,
+    borderLeftWidth: 16,
+    borderTopWidth: 10,
+    borderBottomWidth: 10,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
   },
 });

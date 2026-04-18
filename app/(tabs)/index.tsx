@@ -4,12 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import { Easing } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useProfile } from '@/src/features/profile/useProfile';
 import { useTodayMoodCheckin } from '@/src/features/mood/useMoodCheckins';
+import { useCreateMoodCheckin } from '@/src/features/mood/useCreateMoodCheckin';
 import { useExerciseSessions } from '@/src/features/exercise/useExerciseSessions';
 import { useJournalEntries } from '@/src/features/journal/useJournalEntries';
 import { useUserStats } from '@/src/features/stats/useUserStats';
@@ -31,6 +33,7 @@ export default function HomeScreen() {
   const { data: sessions = [] } = useExerciseSessions();
   const { data: journal = [] } = useJournalEntries();
   const { data: stats } = useUserStats();
+  const { mutate: saveMood, isPending: savingMood } = useCreateMoodCheckin();
 
   // Counts in Santo Domingo time so "esta semana" matches the calendar week
   // the user actually lives in.
@@ -52,6 +55,14 @@ export default function HomeScreen() {
   const selectedIndex = todayCheckin ? todayCheckin.value - 1 : null;
   const [mood, setMood] = useState<number | null>(selectedIndex);
   const alreadyToday = !!todayCheckin;
+
+  const onPickMood = (moodKey: number) => {
+    if (savingMood) return;
+    setMood(moodKey);
+    Haptics.selectionAsync().catch(() => {});
+    // value is 1..5 (moodKey is 0..4)
+    saveMood({ value: (moodKey + 1) as 1 | 2 | 3 | 4 | 5 });
+  };
 
   const displayName = profile?.name?.trim() || '';
   const initial = displayName.charAt(0).toUpperCase() || '·';
@@ -89,7 +100,7 @@ export default function HomeScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Text style={{ color: '#fff', fontFamily: fontFamily.sansSemiBold, fontSize: 14 }}>{initial}</Text>
+            <Text style={{ color: '#fff', fontFamily: fontFamily.sansSemiBold, fontSize: 18 }}>{initial}</Text>
           </LinearGradient>
         </View>
         <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 34, letterSpacing: -0.8, lineHeight: 37, color: t.text, marginTop: 8 }}>
@@ -130,7 +141,12 @@ export default function HomeScreen() {
             {MOODS.map((m) => {
               const picked = (mood ?? selectedIndex) === m.key;
               return (
-                <Pressable key={m.key} onPress={() => setMood(m.key)} style={{ alignItems: 'center', gap: 6 }}>
+                <Pressable
+                  key={m.key}
+                  onPress={() => onPickMood(m.key)}
+                  disabled={savingMood}
+                  style={{ alignItems: 'center', gap: 6, opacity: savingMood ? 0.6 : 1 }}
+                >
                   <MotiView
                     animate={{ scale: picked ? 1.1 : 1 }}
                     transition={{ type: 'timing', duration: 260, easing: CUBIC }}
@@ -177,13 +193,13 @@ export default function HomeScreen() {
             shadow,
           ]}
         >
-          {/* orb 56×56, clipped so the canvas halo doesn't dominate the card */}
+          {/* 56px orb slot. Wrapper is sized explicitly for layout; the orb
+              canvas extends beyond it (particles + halo) and is clipped by
+              the outer card's overflow:hidden so it never escapes the card. */}
           <View
             style={{
               width: 56,
               height: 56,
-              borderRadius: 28,
-              overflow: 'hidden',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,

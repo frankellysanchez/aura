@@ -41,7 +41,10 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
   const scale = useDerivedValue(() => 1 + 0.06 * breath.value * intensity);
   const glow = useDerivedValue(() => 0.5 + 0.5 * breath.value);
 
-  const canvasSize = size * 1.8;
+  // Particles orbit at ~0.68·size plus wobble, so small orbs clip them when
+  // the canvas is only 1.8·size wide. Guarantee ~24px of room around the
+  // sphere for the particle radius (6) + blur (2) + wobble (8) + safety.
+  const canvasSize = Math.max(size * 1.8, size + 48);
   const cx = canvasSize / 2;
   const cy = canvasSize / 2;
   const radius = size / 2;

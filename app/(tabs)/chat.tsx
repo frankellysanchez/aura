@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -41,7 +42,24 @@ export default function ChatScreen() {
   // immediately without waiting for the edge function to come back.
   const [pendingUser, setPendingUser] = useState<string | null>(null);
   const [input, setInput] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+
+  // When the keyboard is up we drop the tab-bar clearance so the input sits
+  // right on top of it; otherwise keep 100px so it doesn't fall behind the
+  // bottom tab bar.
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true)
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardVisible(false)
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   // Merge server messages with the optimistic user one (if still in flight)
   const displayMessages = useMemo(() => {
@@ -313,7 +331,13 @@ export default function ChatScreen() {
       </ScrollView>
 
       {/* input */}
-      <View style={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 8 }}>
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingBottom: keyboardVisible ? 12 : 100,
+          paddingTop: 8,
+        }}
+      >
         <View
           style={{
             flexDirection: 'row',
