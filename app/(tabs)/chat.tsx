@@ -411,43 +411,45 @@ export default function ChatScreen() {
               paddingBottom: Platform.OS === 'android' ? 8 : 11,
             }}
           />
-          <Pressable
-            onPress={onMicPress}
-            disabled={sending}
-            accessibilityLabel={
-              voice.listening ? 'Detener grabación' : 'Dictar mensaje'
-            }
-            accessibilityRole="button"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: voice.listening ? t.coral : t.surfaceSubtle,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {voice.listening ? (
-              <MotiView
-                from={{ scale: 1 }}
-                animate={{ scale: 1.15 }}
-                transition={{
-                  type: 'timing',
-                  duration: 600,
-                  loop: true,
-                  repeatReverse: true,
-                }}
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 3,
-                  backgroundColor: '#fff',
-                }}
-              />
-            ) : (
-              <Text style={{ fontSize: 18, color: t.textMuted }}>🎙</Text>
-            )}
-          </Pressable>
+          {voice.available && (
+            <Pressable
+              onPress={onMicPress}
+              disabled={sending}
+              accessibilityLabel={
+                voice.listening ? 'Detener grabación' : 'Dictar mensaje'
+              }
+              accessibilityRole="button"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: voice.listening ? t.coral : t.surfaceSubtle,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {voice.listening ? (
+                <MotiView
+                  from={{ scale: 1 }}
+                  animate={{ scale: 1.15 }}
+                  transition={{
+                    type: 'timing',
+                    duration: 600,
+                    loop: true,
+                    repeatReverse: true,
+                  }}
+                  style={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: 3,
+                    backgroundColor: '#fff',
+                  }}
+                />
+              ) : (
+                <Text style={{ fontSize: 18, color: t.textMuted }}>🎙</Text>
+              )}
+            </Pressable>
+          )}
           <Pressable
             onPress={send}
             disabled={sending || !input.trim()}

@@ -1,35 +1,52 @@
 import { useCallback, useState } from 'react';
-import {
-  ExpoSpeechRecognitionModule,
-  useSpeechRecognitionEvent,
-} from 'expo-speech-recognition';
 
 /**
- * Dictation hook for the chat input. Pipes live transcription from the
- * platform's speech recogniser (iOS Speech framework / Android
- * SpeechRecognizer) into a `transcript` state and tells the caller when
- * the mic is open via `listening`.
+ * Dictation hook for the chat composer. Wraps expo-speech-recognition but
+ * lazy-requires the module so the whole app doesn't crash when loaded in
+ * Expo Go (where the native binding doesn't exist).
  *
- * Works offline on iOS after the Spanish model is downloaded once.
- * Android pings Google — falls back to interim-only recognition if
- * offline.
+ * Consumers should check `available` before showing UI that depends on
+ * the mic. When unavailable, every action becomes a noop and `error` is
+ * set to 'not_available'.
  */
-export function useVoiceInput() {
+
+export type VoiceState = {
+  listening: boolean;
+  transcript: string;
+  error: string | null;
+  available: boolean;
+  start: () => Promise<void>;
+  stop: () => void;
+  cancel: () => void;
+};
+
+// Lazy-require so Metro doesn't eagerly evaluate the native binding. If
+// this throws (Expo Go / module missing) we fall back to a stub hook so
+// the chat screen still mounts.
+type RecModule = typeof import('expo-speech-recognition');
+let recModule: RecModule | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  recModule = require('expo-speech-recognition');
+} catch {
+  recModule = null;
+}
+
+export const voiceInputAvailable = recModule !== null;
+
+function useVoiceInputReal(): VoiceState {
+  const mod = recModule as RecModule;
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  useSpeechRecognitionEvent('start', () => {
-    setListening(true);
-  });
-  useSpeechRecognitionEvent('end', () => {
-    setListening(false);
-  });
-  useSpeechRecognitionEvent('result', (event) => {
+  mod.useSpeechRecognitionEvent('start', () => setListening(true));
+  mod.useSpeechRecognitionEvent('end', () => setListening(false));
+  mod.useSpeechRecognitionEvent('result', (event) => {
     const text = event.results?.[0]?.transcript ?? '';
     if (text) setTranscript(text);
   });
-  useSpeechRecognitionEvent('error', (event) => {
+  mod.useSpeechRecognitionEvent('error', (event) => {
     setError(event.error);
     setListening(false);
   });
@@ -37,32 +54,48 @@ export function useVoiceInput() {
   const start = useCallback(async () => {
     setError(null);
     setTranscript('');
-    const perm =
-      await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    const perm = await mod.ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!perm.granted) {
       setError('permission_denied');
       return;
     }
-    ExpoSpeechRecognitionModule.start({
+    mod.ExpoSpeechRecognitionModule.start({
       lang: 'es-ES',
       interimResults: true,
       continuous: false,
       maxAlternatives: 1,
-      // iOS: use on-device model when available so we never send audio
-      // to Apple's servers.
       requiresOnDeviceRecognition: false,
     });
-  }, []);
+  }, [mod]);
 
   const stop = useCallback(() => {
-    ExpoSpeechRecognitionModule.stop();
-  }, []);
+    mod.ExpoSpeechRecognitionModule.stop();
+  }, [mod]);
 
   const cancel = useCallback(() => {
-    ExpoSpeechRecognitionModule.abort();
+    mod.ExpoSpeechRecognitionModule.abort();
     setTranscript('');
     setListening(false);
-  }, []);
+  }, [mod]);
 
-  return { listening, transcript, error, start, stop, cancel };
+  return { listening, transcript, error, available: true, start, stop, cancel };
 }
+
+function useVoiceInputStub(): VoiceState {
+  // Keep the same shape as the real hook so callers don't need to branch.
+  return {
+    listening: false,
+    transcript: '',
+    error: 'not_available',
+    available: false,
+    start: async () => {},
+    stop: () => {},
+    cancel: () => {},
+  };
+}
+
+// Pick the implementation once at load time. React still sees a stable
+// hook identity per render so rules-of-hooks stays happy.
+export const useVoiceInput = voiceInputAvailable
+  ? useVoiceInputReal
+  : useVoiceInputStub;
