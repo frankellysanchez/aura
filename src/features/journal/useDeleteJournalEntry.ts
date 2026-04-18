@@ -23,6 +23,7 @@ export function useDeleteJournalEntry() {
     onSuccess: (_data, id) => {
       qc.invalidateQueries({ queryKey: ['journal_entries', user?.id] });
       qc.invalidateQueries({ queryKey: ['journal_entry', id] });
+      qc.invalidateQueries({ queryKey: ['user_stats', user?.id] });
     },
   });
 }

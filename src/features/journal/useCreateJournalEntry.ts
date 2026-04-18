@@ -36,6 +36,7 @@ export function useCreateJournalEntry() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['journal_entries', user?.id] });
+      qc.invalidateQueries({ queryKey: ['user_stats', user?.id] });
     },
   });
 }

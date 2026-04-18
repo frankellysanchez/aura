@@ -45,6 +45,7 @@ export function useCreateMoodCheckin() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['mood_checkins', user?.id] });
       qc.invalidateQueries({ queryKey: ['mood_checkin_today', user?.id] });
+      qc.invalidateQueries({ queryKey: ['user_stats', user?.id] });
     },
   });
 }

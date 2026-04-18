@@ -41,6 +41,7 @@ export function useSendMessageToAura() {
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ['messages', data.conversationId] });
       qc.invalidateQueries({ queryKey: ['active_conversation', user?.id] });
+      qc.invalidateQueries({ queryKey: ['user_stats', user?.id] });
     },
   });
 }

@@ -12,6 +12,7 @@ import { useProfile } from '@/src/features/profile/useProfile';
 import { useTodayMoodCheckin } from '@/src/features/mood/useMoodCheckins';
 import { useExerciseSessions } from '@/src/features/exercise/useExerciseSessions';
 import { useJournalEntries } from '@/src/features/journal/useJournalEntries';
+import { useUserStats } from '@/src/features/stats/useUserStats';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 const MOODS = [
@@ -29,6 +30,7 @@ export default function HomeScreen() {
   const { data: todayCheckin } = useTodayMoodCheckin();
   const { data: sessions = [] } = useExerciseSessions();
   const { data: journal = [] } = useJournalEntries();
+  const { data: stats } = useUserStats();
 
   // Counts in Santo Domingo time so "esta semana" matches the calendar week
   // the user actually lives in.
@@ -285,7 +287,12 @@ export default function HomeScreen() {
 
       <MotiView {...slideIn(450)} style={{ paddingHorizontal: 20, flexDirection: 'row', gap: 10, marginTop: 18 }}>
         {[
-          { label: 'Racha', value: '3', unit: 'días', tone: t.coral },
+          {
+            label: 'Racha',
+            value: String(stats?.streakDays ?? 0),
+            unit: (stats?.streakDays ?? 0) === 1 ? 'día' : 'días',
+            tone: t.coral,
+          },
           { label: 'Ejercicios', value: String(exercisesThisWeek), unit: 'esta semana', tone: t.sage },
           { label: 'Diario', value: String(journalCount), unit: journalCount === 1 ? 'entrada' : 'entradas', tone: t.primary },
         ].map((s) => (

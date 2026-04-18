@@ -5,22 +5,66 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useUserStats } from '@/src/features/stats/useUserStats';
 
-const DAYS = [6.2, 7.0, 5.5, 6.8, 7.8, 7.2, 8.0];
 const LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const MAX = 10;
+const MOOD_SCALE_MAX = 5;
+const SD_TZ = 'America/Santo_Domingo';
+
+function moodEmoji(avg: number): string {
+  if (avg === 0) return '·';
+  if (avg >= 4.5) return '😊';
+  if (avg >= 3.5) return '🙂';
+  if (avg >= 2.5) return '😐';
+  if (avg >= 1.5) return '😟';
+  return '😔';
+}
+
+function monthTitleEs(): string {
+  const fmt = new Intl.DateTimeFormat('es-DO', {
+    timeZone: SD_TZ,
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
+  return fmt.replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Index (0=Mon … 6=Sun) of today in Santo Domingo. */
+function todayDowIndex(): number {
+  const short = new Intl.DateTimeFormat('en-US', {
+    timeZone: SD_TZ,
+    weekday: 'short',
+  }).format(new Date());
+  return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(short);
+}
 
 export default function ProgressScreen() {
   const { t, shadow } = useTheme();
+  const { data: stats } = useUserStats();
 
-  const heatmap = useMemo(
-    () =>
-      Array.from({ length: 28 }, (_, i) => ({
-        day: i + 1,
-        level: Math.random() > 0.3 ? Math.random() : 0,
-      })),
-    []
-  );
+  const todayDow = useMemo(() => todayDowIndex(), []);
+  const monthTitle = useMemo(() => monthTitleEs(), []);
+
+  const weekly = stats?.weekly ?? { values: [0, 0, 0, 0, 0, 0, 0], average: 0, deltaVsLastWeek: null };
+  const heatmap = stats?.heatmap ?? [];
+  const totals = stats?.totals ?? { exercises: 0, journal: 0, auraMessages: 0 };
+  const month = stats?.month ?? { activeDays: 0, daysInMonthSoFar: 0 };
+
+  const deltaLabel = (() => {
+    if (weekly.deltaVsLastWeek == null) return 'Primera semana de datos';
+    const d = weekly.deltaVsLastWeek;
+    if (Math.abs(d) < 0.05) return 'Igual que la semana pasada';
+    const arrow = d > 0 ? '↑' : '↓';
+    const sign = d > 0 ? '+' : '';
+    return `${arrow} ${sign}${d.toFixed(1)} pts vs semana pasada`;
+  })();
+
+  const deltaColor =
+    weekly.deltaVsLastWeek == null
+      ? t.textSubtle
+      : weekly.deltaVsLastWeek >= 0
+        ? t.sage
+        : t.coral;
 
   return (
     <ScrollView
@@ -42,25 +86,27 @@ export default function ProgressScreen() {
         <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, padding: 22 }, shadow]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
             <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.text }}>Esta semana</Text>
-            <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: t.sage }}>↑ +12% vs semana pasada</Text>
+            <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: deltaColor }}>{deltaLabel}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: 18 }}>
             <Text style={{ fontFamily: fontFamily.serifItalicMedium, fontSize: 44, color: t.text, letterSpacing: -1.2, lineHeight: 44 }}>
-              7.2
+              {weekly.average > 0 ? weekly.average.toFixed(1) : '—'}
             </Text>
-            <Text style={{ fontSize: 22 }}>🙂</Text>
+            <Text style={{ fontSize: 22 }}>{moodEmoji(weekly.average)}</Text>
             <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted, marginLeft: 4 }}>
               mood promedio
             </Text>
           </View>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 120, gap: 6 }}>
-            {DAYS.map((v, i) => {
-              const isLast = i === DAYS.length - 1;
+            {weekly.values.map((v, i) => {
+              const isToday = i === todayDow;
+              const hasData = v > 0;
+              const pct = hasData ? (v / MOOD_SCALE_MAX) * 100 : 0;
               return (
                 <View key={i} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: '100%', height: `${(v / MAX) * 100}%`, position: 'relative' }}>
-                    {isLast && (
+                  <View style={{ width: '100%', height: '100%', justifyContent: 'flex-end', position: 'relative' }}>
+                    {isToday && hasData && (
                       <Text
                         style={{
                           position: 'absolute',
@@ -73,25 +119,29 @@ export default function ProgressScreen() {
                           color: t.primary,
                         }}
                       >
-                        {v}
+                        {v.toFixed(1)}
                       </Text>
                     )}
-                    <LinearGradient
-                      colors={
-                        isLast
-                          ? [t.coral, t.primary]
-                          : [t.primary + '33', t.primary + '77']
-                      }
-                      style={{ flex: 1, borderRadius: 8 }}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 0, y: 1 }}
-                    />
+                    {hasData ? (
+                      <LinearGradient
+                        colors={
+                          isToday
+                            ? [t.coral, t.primary]
+                            : [t.primary + '33', t.primary + '77']
+                        }
+                        style={{ height: `${pct}%`, borderRadius: 8, minHeight: 4 }}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 0, y: 1 }}
+                      />
+                    ) : (
+                      <View style={{ height: 4, borderRadius: 2, backgroundColor: t.surfaceSubtle }} />
+                    )}
                   </View>
                   <Text
                     style={{
-                      fontFamily: isLast ? fontFamily.sansSemiBold : fontFamily.sans,
+                      fontFamily: isToday ? fontFamily.sansSemiBold : fontFamily.sans,
                       fontSize: 11,
-                      color: t.textMuted,
+                      color: isToday ? t.text : t.textMuted,
                     }}
                   >
                     {LABELS[i]}
@@ -106,10 +156,34 @@ export default function ProgressScreen() {
       {/* stats grid */}
       <View style={{ paddingHorizontal: 20, paddingTop: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[
-          { label: 'Días activo', value: '14', sub: 'este mes', tone: t.primary, icon: '📅' },
-          { label: 'Ejercicios', value: '8', sub: 'completados', tone: t.sage, icon: '🌿' },
-          { label: 'Diario', value: '6', sub: 'entradas', tone: t.coral, icon: '📔' },
-          { label: 'Chats', value: '23', sub: 'con Aura', tone: t.primary, icon: '💬' },
+          {
+            label: 'Días activo',
+            value: String(month.activeDays),
+            sub: 'este mes',
+            tone: t.primary,
+            icon: '📅',
+          },
+          {
+            label: 'Ejercicios',
+            value: String(totals.exercises),
+            sub: 'completados',
+            tone: t.sage,
+            icon: '🌿',
+          },
+          {
+            label: 'Diario',
+            value: String(totals.journal),
+            sub: totals.journal === 1 ? 'entrada' : 'entradas',
+            tone: t.coral,
+            icon: '📔',
+          },
+          {
+            label: 'Mensajes',
+            value: String(totals.auraMessages),
+            sub: 'con Aura',
+            tone: t.primary,
+            icon: '💬',
+          },
         ].map((s) => (
           <View
             key={s.label}
@@ -168,21 +242,23 @@ export default function ProgressScreen() {
       {/* heatmap */}
       <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4, paddingBottom: 10 }}>
-          <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.textMuted }}>Abril 2026</Text>
-          <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: t.textSubtle }}>14 de 17 días</Text>
+          <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.textMuted }}>{monthTitle}</Text>
+          <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, color: t.textSubtle }}>
+            {month.activeDays} de {month.daysInMonthSoFar} días
+          </Text>
         </View>
         <View style={{ backgroundColor: t.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: t.border }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {heatmap.map((d, i) => {
-              const a = d.level;
+              const intensity = d.value / MOOD_SCALE_MAX; // 0 → 1
               const bg =
-                a === 0
+                intensity === 0
                   ? t.surfaceSubtle
-                  : a < 0.3
+                  : intensity < 0.3
                     ? t.primary + '33'
-                    : a < 0.5
+                    : intensity < 0.5
                       ? t.primary + '66'
-                      : a < 0.7
+                      : intensity < 0.75
                         ? t.primary + '99'
                         : t.primary;
               return (
@@ -197,7 +273,7 @@ export default function ProgressScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontFamily: fontFamily.mono, fontSize: 9, color: a > 0.5 ? '#fff' : t.textSubtle }}>
+                  <Text style={{ fontFamily: fontFamily.mono, fontSize: 9, color: intensity > 0.5 ? '#fff' : t.textSubtle }}>
                     {d.day}
                   </Text>
                 </View>

@@ -37,6 +37,7 @@ export function useCreateExerciseSession() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['exercise_sessions', user?.id] });
+      qc.invalidateQueries({ queryKey: ['user_stats', user?.id] });
     },
   });
 }
