@@ -135,20 +135,21 @@ export default function ChatScreen() {
         ]}
       >
         <View style={{ flexShrink: 0 }}>
-          <AuraOrb size={40} intensity={0.8} speed={0.8} />
+          <AuraOrb size={32} intensity={0.8} speed={0.8} />
         </View>
         <View style={{ flex: 1 }}>
           <Text
             style={{
               fontFamily: fontFamily.serifItalic,
-              fontSize: 20,
+              fontSize: 18,
               letterSpacing: -0.3,
               color: t.text,
+              lineHeight: 20,
             }}
           >
             Aura
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.sage }} />
             <Text
               style={{ fontFamily: fontFamily.sans, fontSize: 11, color: t.sage }}
@@ -351,7 +352,7 @@ export default function ChatScreen() {
         <View
           style={{
             flexDirection: 'row',
-            alignItems: 'center',
+            alignItems: 'flex-end',
             gap: 8,
             backgroundColor: t.surface,
             borderWidth: 1,
@@ -365,15 +366,19 @@ export default function ChatScreen() {
           <TextInput
             value={input}
             onChangeText={setInput}
-            onSubmitEditing={send}
             placeholder="Escribe a Aura…"
             placeholderTextColor={t.textSubtle}
+            multiline
+            textAlignVertical="top"
             style={{
               flex: 1,
               fontFamily: fontFamily.sans,
               fontSize: 14,
               color: t.text,
-              height: 40,
+              minHeight: 40,
+              maxHeight: 120,
+              paddingTop: Platform.OS === 'android' ? 8 : 11,
+              paddingBottom: Platform.OS === 'android' ? 8 : 11,
             }}
           />
           <Pressable
@@ -432,12 +437,12 @@ function IntroBubble() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingTop: 60,
-    paddingBottom: 14,
+    paddingTop: 44,
+    paddingBottom: 10,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     borderBottomWidth: 1,
     zIndex: 3,
   },
