@@ -19,7 +19,12 @@ export default function ForgotPasswordScreen() {
 
   async function onSubmit() {
     const ok = await sendReset(email);
-    if (ok) router.push('/check-email');
+    if (ok) {
+      router.push({
+        pathname: '/check-email',
+        params: { email: email.trim().toLowerCase() },
+      });
+    }
   }
 
   return (

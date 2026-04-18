@@ -26,7 +26,10 @@ export default function SignUpScreen() {
     if (!result.ok) return;
     if (result.needsEmailConfirmation) {
       // User must click the link in their email before they can sign in.
-      router.replace('/check-email');
+      router.replace({
+        pathname: '/check-email',
+        params: { email: email.trim().toLowerCase() },
+      });
     } else {
       // Confirmation disabled in Supabase dashboard → straight to the quiz
       router.replace('/quiz');

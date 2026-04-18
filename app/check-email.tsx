@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Button } from '@/src/components/Button';
 import { useTheme } from '@/src/theme/ThemeContext';
@@ -11,6 +11,7 @@ const RESEND_SECONDS = 42;
 export default function CheckEmailScreen() {
   const { t } = useTheme();
   const router = useRouter();
+  const { email } = useLocalSearchParams<{ email?: string }>();
   const [countdown, setCountdown] = useState(RESEND_SECONDS);
 
   useEffect(() => {
@@ -71,9 +72,9 @@ export default function CheckEmailScreen() {
         >
           Te enviamos un enlace a{' '}
           <Text style={{ color: t.text, fontFamily: fontFamily.sansMedium }}>
-            maria@email.com
+            {email || 'tu correo'}
           </Text>{' '}
-          para que recuperes tu acceso.
+          para que puedas continuar.
         </Text>
       </View>
 

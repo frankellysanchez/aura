@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Button } from '@/src/components/Button';
 import { AuthHeader } from '@/src/components/auth/AuthHeader';
@@ -11,6 +11,7 @@ import { fontFamily } from '@/src/theme/typography';
 export default function VerifyEmailScreen() {
   const { t } = useTheme();
   const router = useRouter();
+  const { email } = useLocalSearchParams<{ email?: string }>();
   const [code, setCode] = useState<string[]>(Array(6).fill(''));
   const filled = code.every((c) => c);
 
@@ -36,7 +37,7 @@ export default function VerifyEmailScreen() {
       >
         Te enviamos un código de 6 dígitos a{' '}
         <Text style={{ color: t.text, fontFamily: fontFamily.sansMedium }}>
-          maria@email.com
+          {email || 'tu correo'}
         </Text>
         .
       </Text>
