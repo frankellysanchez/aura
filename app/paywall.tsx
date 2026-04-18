@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -7,6 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { fontFamily } from '@/src/theme/typography';
+import {
+  useSubscription,
+  type PurchasesPackage,
+} from '@/src/features/subscription/useSubscription';
 
 // Paywall uses a FIXED dark palette regardless of app theme — like crisis mode.
 const P = {
@@ -55,6 +59,75 @@ export default function PaywallScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [plan, setPlan] = useState<'annual' | 'monthly'>('annual');
+  const {
+    ready,
+    offering,
+    isPremium,
+    loading,
+    purchase,
+    restore,
+    error,
+  } = useSubscription();
+
+  // Map the two UI slots to RC packages. RC conventions ship a
+  // monthly and an annual PurchasesPackage on the 'default' offering;
+  // we match by packageType then fall back to identifier heuristics.
+  const { annualPkg, monthlyPkg } = useMemo(() => {
+    const packages = offering?.availablePackages ?? [];
+    const byType = (type: string) =>
+      packages.find((p) => p.packageType === type);
+    const byIdContains = (fragment: string) =>
+      packages.find((p) =>
+        p.identifier.toLowerCase().includes(fragment)
+      );
+    return {
+      annualPkg:
+        byType('ANNUAL') ?? byIdContains('annual') ?? byIdContains('year'),
+      monthlyPkg:
+        byType('MONTHLY') ?? byIdContains('monthly') ?? byIdContains('month'),
+    };
+  }, [offering]);
+
+  const selectedPkg: PurchasesPackage | undefined =
+    plan === 'annual' ? annualPkg : monthlyPkg;
+
+  const onStart = async () => {
+    if (!ready) {
+      Alert.alert(
+        'Compras no configuradas',
+        'Las suscripciones estarán disponibles pronto. Por ahora puedes seguir usando MiTerapia gratis.'
+      );
+      return;
+    }
+    if (!selectedPkg) {
+      Alert.alert('Plan no disponible', 'Este plan aún no está listo.');
+      return;
+    }
+    const ok = await purchase(selectedPkg);
+    if (ok) {
+      Alert.alert('¡Bienvenida a Plus!', 'Tu acceso ya está activo.');
+      router.back();
+    } else if (error) {
+      Alert.alert('No pudimos procesar la compra', error);
+    }
+  };
+
+  const onRestore = async () => {
+    if (!ready) return;
+    const ok = await restore();
+    Alert.alert(
+      ok ? 'Compra restaurada' : 'Sin compras activas',
+      ok
+        ? 'Tu suscripción Plus está activa de nuevo.'
+        : 'No encontramos una suscripción previa en este dispositivo.'
+    );
+    if (ok) router.back();
+  };
+
+  // Prices from RC if available; fall back to the static copy for the
+  // first-launch / dev case where RC isn't wired yet.
+  const annualPrice = annualPkg?.product.priceString ?? '$59';
+  const monthlyPrice = monthlyPkg?.product.priceString ?? '$9.99';
 
   return (
     <View style={{ flex: 1, backgroundColor: P.bg }}>
@@ -186,15 +259,15 @@ export default function PaywallScreen() {
             onPress={() => setPlan('annual')}
             tag="MEJOR VALOR · AHORRA 50%"
             name="Anual"
-            price="$59"
+            price={annualPrice}
             suffix="/año"
-            sub="$4.92/mes · facturado anualmente"
+            sub="Facturado anualmente"
           />
           <PlanCard
             active={plan === 'monthly'}
             onPress={() => setPlan('monthly')}
             name="Mensual"
-            price="$9.99"
+            price={monthlyPrice}
             suffix="/mes"
             sub="Cancela cuando quieras"
           />
@@ -203,10 +276,11 @@ export default function PaywallScreen() {
         {/* CTA */}
         <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={onStart}
+            disabled={loading}
             style={({ pressed }) => [
               styles.ctaWrap,
-              { opacity: pressed ? 0.9 : 1 },
+              { opacity: pressed || loading ? 0.85 : 1 },
             ]}
           >
             <LinearGradient
@@ -215,7 +289,13 @@ export default function PaywallScreen() {
               end={{ x: 1, y: 0 }}
               style={styles.cta}
             >
-              <Text style={styles.ctaText}>Empezar 7 días gratis</Text>
+              <Text style={styles.ctaText}>
+                {loading
+                  ? 'Procesando…'
+                  : isPremium
+                    ? 'Ya eres Plus'
+                    : 'Empezar 7 días gratis'}
+              </Text>
             </LinearGradient>
           </Pressable>
 
@@ -231,21 +311,54 @@ export default function PaywallScreen() {
           >
             Sin compromiso. Cancela antes del día 7 y no se te cobra.
           </Text>
-          <Text
+          <View
             style={{
-              textAlign: 'center',
+              flexDirection: 'row',
+              justifyContent: 'center',
+              gap: 10,
               marginTop: 10,
-              fontFamily: fontFamily.sans,
-              fontSize: 11,
-              color: P.textSubtle,
+              flexWrap: 'wrap',
             }}
           >
-            <Text style={{ textDecorationLine: 'underline' }}>Restaurar compra</Text>
-            {'  ·  '}
-            <Text style={{ textDecorationLine: 'underline' }}>Términos</Text>
-            {'  ·  '}
-            <Text style={{ textDecorationLine: 'underline' }}>Privacidad</Text>
-          </Text>
+            <Pressable onPress={onRestore} hitSlop={8}>
+              <Text
+                style={{
+                  fontFamily: fontFamily.sans,
+                  fontSize: 11,
+                  color: P.textSubtle,
+                  textDecorationLine: 'underline',
+                }}
+              >
+                Restaurar compra
+              </Text>
+            </Pressable>
+            <Text style={{ color: P.textSubtle, fontSize: 11 }}>·</Text>
+            <Pressable onPress={() => router.push('/legal/terms')} hitSlop={8}>
+              <Text
+                style={{
+                  fontFamily: fontFamily.sans,
+                  fontSize: 11,
+                  color: P.textSubtle,
+                  textDecorationLine: 'underline',
+                }}
+              >
+                Términos
+              </Text>
+            </Pressable>
+            <Text style={{ color: P.textSubtle, fontSize: 11 }}>·</Text>
+            <Pressable onPress={() => router.push('/legal/privacy')} hitSlop={8}>
+              <Text
+                style={{
+                  fontFamily: fontFamily.sans,
+                  fontSize: 11,
+                  color: P.textSubtle,
+                  textDecorationLine: 'underline',
+                }}
+              >
+                Privacidad
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </View>
