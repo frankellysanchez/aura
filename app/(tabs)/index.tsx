@@ -10,6 +10,8 @@ import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useProfile } from '@/src/features/profile/useProfile';
 import { useTodayMoodCheckin } from '@/src/features/mood/useMoodCheckins';
+import { useExerciseSessions } from '@/src/features/exercise/useExerciseSessions';
+import { useJournalEntries } from '@/src/features/journal/useJournalEntries';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 const MOODS = [
@@ -25,6 +27,24 @@ export default function HomeScreen() {
   const router = useRouter();
   const { data: profile } = useProfile();
   const { data: todayCheckin } = useTodayMoodCheckin();
+  const { data: sessions = [] } = useExerciseSessions();
+  const { data: journal = [] } = useJournalEntries();
+
+  // Counts in Santo Domingo time so "esta semana" matches the calendar week
+  // the user actually lives in.
+  const weekStartIso = (() => {
+    const now = new Date();
+    const dow = now.getUTCDay(); // 0 = Sun, 1 = Mon
+    const daysSinceMonday = (dow + 6) % 7;
+    const d = new Date(now);
+    d.setUTCDate(d.getUTCDate() - daysSinceMonday);
+    d.setUTCHours(0, 0, 0, 0);
+    return d.toISOString();
+  })();
+  const exercisesThisWeek = sessions.filter(
+    (s) => s.completed_at >= weekStartIso
+  ).length;
+  const journalCount = journal.length;
   // Home's emoji picker is preview-only — the actual save lives in /mood.
   // When today's check-in exists, pre-select it so the UI matches reality.
   const selectedIndex = todayCheckin ? todayCheckin.value - 1 : null;
@@ -266,8 +286,8 @@ export default function HomeScreen() {
       <MotiView {...slideIn(450)} style={{ paddingHorizontal: 20, flexDirection: 'row', gap: 10, marginTop: 18 }}>
         {[
           { label: 'Racha', value: '3', unit: 'días', tone: t.coral },
-          { label: 'Ejercicios', value: '0', unit: 'esta semana', tone: t.sage },
-          { label: 'Diario', value: '0', unit: 'entradas', tone: t.primary },
+          { label: 'Ejercicios', value: String(exercisesThisWeek), unit: 'esta semana', tone: t.sage },
+          { label: 'Diario', value: String(journalCount), unit: journalCount === 1 ? 'entrada' : 'entradas', tone: t.primary },
         ].map((s) => (
           <View key={s.label} style={{ flex: 1, backgroundColor: t.surface, borderRadius: 20, padding: 14, borderWidth: 1, borderColor: t.border }}>
             <Text style={{ fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 1, color: t.textSubtle, textTransform: 'uppercase' }}>

@@ -138,7 +138,12 @@ export default function PracticeScreen() {
             Respira con Aura. 60 segundos de calma.
           </Text>
           <Pressable
-            onPress={() => router.push('/exercise/play')}
+            onPress={() =>
+              router.push({
+                pathname: '/exercise/play',
+                params: { id: '4-7-8' },
+              })
+            }
             style={{
               marginTop: 18,
               paddingVertical: 10,

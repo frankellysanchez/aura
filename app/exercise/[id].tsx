@@ -215,7 +215,14 @@ export default function ExerciseDetailScreen() {
           style={{ height: 30 }}
         />
         <View style={{ paddingHorizontal: 20, paddingBottom: 30, backgroundColor: t.bg }}>
-          <Button onPress={() => router.push('/exercise/play')}>
+          <Button
+            onPress={() =>
+              router.push({
+                pathname: '/exercise/play',
+                params: { id: id ?? '4-7-8' },
+              })
+            }
+          >
             Empezar ejercicio
           </Button>
         </View>

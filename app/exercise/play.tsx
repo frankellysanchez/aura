@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -7,10 +7,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useCreateExerciseSession } from '@/src/features/exercise/useCreateExerciseSession';
 
 type Phase = 'inhale' | 'hold' | 'exhale';
 
@@ -27,6 +28,9 @@ const TOTAL_SECS = TOTAL_CYCLES * CYCLE_SECS;
 export default function BreathingPlayerScreen() {
   const { t } = useTheme();
   const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const exerciseId = id ?? '4-7-8';
+  const { mutate: saveSession } = useCreateExerciseSession();
   const [playing, setPlaying] = useState(true);
   const [phase, setPhase] = useState<Phase>('inhale');
   const [cycle, setCycle] = useState(1);
@@ -35,6 +39,27 @@ export default function BreathingPlayerScreen() {
   const scale = useSharedValue(0.55);
   const phaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const savedRef = useRef(false);
+
+  /**
+   * Persist the session once per mount. Called when:
+   *   - the user completes the 8th cycle (full run)
+   *   - the user taps ✕ to exit early (partial — still useful data)
+   * Fire-and-forget: we don't block navigation on the insert.
+   */
+  const persistSession = useCallback(
+    (completedCycles: number, elapsedSeconds: number) => {
+      if (savedRef.current) return;
+      if (completedCycles <= 0) return;
+      savedRef.current = true;
+      saveSession({
+        exerciseId,
+        cyclesCompleted: completedCycles,
+        durationSeconds: elapsedSeconds,
+      });
+    },
+    [exerciseId, saveSession]
+  );
 
   // Animate the orb scale based on the current phase
   useEffect(() => {
@@ -54,6 +79,7 @@ export default function BreathingPlayerScreen() {
       else if (phase === 'hold') setPhase('exhale');
       else {
         if (cycle >= TOTAL_CYCLES) {
+          persistSession(TOTAL_CYCLES, Math.round(elapsed));
           router.back();
           return;
         }
@@ -64,7 +90,7 @@ export default function BreathingPlayerScreen() {
     return () => {
       if (phaseTimer.current) clearTimeout(phaseTimer.current);
     };
-  }, [phase, playing, cycle, router]);
+  }, [phase, playing, cycle, router, elapsed, persistSession]);
 
   // Elapsed timer
   useEffect(() => {
@@ -106,7 +132,14 @@ export default function BreathingPlayerScreen() {
 
       <View style={styles.topBar}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => {
+            // cycle is 1-based during the run; subtract 1 on early exit
+            // so "left while still inhaling the first cycle" saves 0 cycles
+            // and does not produce a session row.
+            const completed = phase === 'inhale' ? cycle - 1 : cycle;
+            persistSession(completed, Math.round(elapsed));
+            router.back();
+          }}
           style={[
             styles.topBtn,
             { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: t.border },
