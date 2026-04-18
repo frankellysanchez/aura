@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useProfile } from '@/src/features/profile/useProfile';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 const MOODS = [
@@ -21,7 +22,21 @@ const MOODS = [
 export default function HomeScreen() {
   const { t, shadow } = useTheme();
   const router = useRouter();
+  const { data: profile } = useProfile();
   const [mood, setMood] = useState<number | null>(null);
+
+  const displayName = profile?.name?.trim() || '';
+  const initial = displayName.charAt(0).toUpperCase() || '·';
+  const today = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat('es-DO', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'America/Santo_Domingo',
+    });
+    const parts = fmt.format(new Date());
+    return parts.replace(/\./g, '').replace(/^./, (c) => c.toUpperCase());
+  }, []);
 
   const slideIn = (delay: number) => ({
     from: { opacity: 0, translateY: 16 },
@@ -38,7 +53,7 @@ export default function HomeScreen() {
       <MotiView {...slideIn(50)} style={{ paddingHorizontal: 24, paddingTop: 70, paddingBottom: 20 }}>
         <View style={styles.headerRow}>
           <Text style={{ fontFamily: fontFamily.mono, fontSize: 11, letterSpacing: 1.2, color: t.textMuted, textTransform: 'uppercase' }}>
-            Martes · 17 abr
+            {today}
           </Text>
           <LinearGradient
             colors={[t.coral, t.primary]}
@@ -46,11 +61,11 @@ export default function HomeScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Text style={{ color: '#fff', fontFamily: fontFamily.sansSemiBold, fontSize: 14 }}>F</Text>
+            <Text style={{ color: '#fff', fontFamily: fontFamily.sansSemiBold, fontSize: 14 }}>{initial}</Text>
           </LinearGradient>
         </View>
         <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 34, letterSpacing: -0.8, lineHeight: 37, color: t.text, marginTop: 8 }}>
-          Hola, Frankelly
+          {displayName ? `Hola, ${displayName}` : 'Hola'}
         </Text>
         <Text style={{ fontFamily: fontFamily.sans, fontSize: 15, color: t.textMuted, marginTop: 4 }}>
           ¿Cómo te sientes hoy?

@@ -7,6 +7,8 @@ import type { Href } from 'expo-router';
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useProfile } from '@/src/features/profile/useProfile';
+import { useCurrentUser } from '@/src/lib/auth';
 
 type MenuItem = {
   key: string;
@@ -28,6 +30,18 @@ const ITEMS: MenuItem[] = [
 export default function ProfileScreen() {
   const { t, shadow } = useTheme();
   const router = useRouter();
+  const user = useCurrentUser();
+  const { data: profile } = useProfile();
+
+  const displayName = profile?.name?.trim() || 'Hola';
+  const initial = displayName.trim().charAt(0).toUpperCase() || '·';
+  const email = user?.email ?? '';
+  const planLabel =
+    profile?.plan === 'plus'
+      ? 'Plan Plus'
+      : profile?.plan === 'pro'
+        ? 'Plan Pro'
+        : 'Plan Free';
 
   return (
     <ScrollView
@@ -67,14 +81,16 @@ export default function ProfileScreen() {
               elevation: 4,
             }}
           >
-            <Text style={{ color: '#fff', fontFamily: fontFamily.serifItalicMedium, fontSize: 28 }}>F</Text>
+            <Text style={{ color: '#fff', fontFamily: fontFamily.serifItalicMedium, fontSize: 28 }}>
+              {initial}
+            </Text>
           </LinearGradient>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 22, color: t.text, letterSpacing: -0.4, lineHeight: 24 }}>
-              Frankelly
+            <Text numberOfLines={1} style={{ fontFamily: fontFamily.serifItalic, fontSize: 22, color: t.text, letterSpacing: -0.4, lineHeight: 24 }}>
+              {displayName}
             </Text>
-            <Text style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted, marginTop: 2 }}>
-              frankelly@email.com
+            <Text numberOfLines={1} style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textMuted, marginTop: 2 }}>
+              {email}
             </Text>
             <View
               style={{
@@ -91,7 +107,7 @@ export default function ProfileScreen() {
             >
               <Text style={{ fontSize: 10, color: t.primary }}>★</Text>
               <Text style={{ fontFamily: fontFamily.monoMedium, fontSize: 10, letterSpacing: 1, color: t.primary, textTransform: 'uppercase' }}>
-                Plan Free
+                {planLabel}
               </Text>
             </View>
           </View>

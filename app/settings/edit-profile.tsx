@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,16 +15,50 @@ import { useRouter } from 'expo-router';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useProfile } from '@/src/features/profile/useProfile';
+import { useUpdateProfile } from '@/src/features/profile/useUpdateProfile';
+import { authErrorMessage } from '@/src/features/auth/errors';
 
 const PRONOUNS = ['ella', 'él', 'elle', 'prefiero no decir'];
 
 export default function EditProfileScreen() {
   const { t, shadow } = useTheme();
   const router = useRouter();
-  const [name, setName] = useState('María González');
-  const [age, setAge] = useState('28');
-  const [bio, setBio] = useState('Aprendiendo a escucharme.');
-  const [pronoun, setPronoun] = useState('ella');
+  const { data: profile, isLoading } = useProfile();
+  const { mutateAsync: updateProfile, isPending: saving } = useUpdateProfile();
+
+  const [name, setName] = useState('');
+  const [bio, setBio] = useState('');
+  const [pronoun, setPronoun] = useState<string>('prefiero no decir');
+
+  // Hydrate the form once the profile arrives from Supabase
+  useEffect(() => {
+    if (!profile) return;
+    setName(profile.name ?? '');
+    setBio(profile.bio ?? '');
+    setPronoun(profile.pronoun ?? 'prefiero no decir');
+  }, [profile]);
+
+  const initial = (name.trim().charAt(0) || profile?.name?.charAt(0) || '·').toUpperCase();
+  const hasChanges =
+    !!profile &&
+    ((name.trim() || null) !== (profile.name ?? null) ||
+      (bio.trim() || null) !== (profile.bio ?? null) ||
+      (pronoun || null) !== (profile.pronoun ?? null));
+  const canSave = hasChanges && !saving && !isLoading;
+
+  async function onSave() {
+    try {
+      await updateProfile({
+        name: name.trim() || null,
+        bio: bio.trim() || null,
+        pronoun: pronoun || null,
+      });
+      router.back();
+    } catch (err) {
+      Alert.alert('No se pudo guardar', authErrorMessage(err));
+    }
+  }
 
   return (
     <KeyboardAvoidingView
@@ -52,15 +87,19 @@ export default function EditProfileScreen() {
         >
           Editar perfil
         </Text>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          onPress={canSave ? onSave : undefined}
+          disabled={!canSave}
+          hitSlop={10}
+        >
           <Text
             style={{
               fontFamily: fontFamily.sansSemiBold,
               fontSize: 15,
-              color: t.primary,
+              color: canSave ? t.primary : t.textSubtle,
             }}
           >
-            Guardar
+            {saving ? 'Guardando…' : 'Guardar'}
           </Text>
         </Pressable>
       </View>
@@ -86,7 +125,7 @@ export default function EditProfileScreen() {
                   fontSize: 38,
                 }}
               >
-                M
+                {initial}
               </Text>
             </LinearGradient>
             <View
@@ -98,7 +137,16 @@ export default function EditProfileScreen() {
               <Text style={{ color: t.bg, fontSize: 12 }}>📷</Text>
             </View>
           </View>
-          <Pressable style={{ marginTop: 14 }}>
+          <Pressable
+            style={{ marginTop: 14 }}
+            onPress={() =>
+              Alert.alert(
+                'Cambiar foto',
+                'Muy pronto podrás elegir una foto desde tu galería.',
+                [{ text: 'Ok' }]
+              )
+            }
+          >
             <Text
               style={{
                 fontFamily: fontFamily.sansMedium,
@@ -111,8 +159,7 @@ export default function EditProfileScreen() {
           </Pressable>
         </View>
 
-        <Field label="Nombre" value={name} onChange={setName} />
-        <Field label="Edad" value={age} onChange={setAge} />
+        <Field label="Nombre" value={name} onChange={setName} placeholder="¿Cómo quieres que te llame?" />
         <Field
           label="Sobre ti"
           value={bio}
