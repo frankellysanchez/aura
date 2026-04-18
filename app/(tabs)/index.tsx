@@ -16,6 +16,7 @@ import { useCreateMoodCheckin } from '@/src/features/mood/useCreateMoodCheckin';
 import { useExerciseSessions } from '@/src/features/exercise/useExerciseSessions';
 import { useJournalEntries } from '@/src/features/journal/useJournalEntries';
 import { useUserStats } from '@/src/features/stats/useUserStats';
+import { useActiveConversation } from '@/src/features/chat/useActiveConversation';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 const MOODS = [
@@ -34,7 +35,23 @@ export default function HomeScreen() {
   const { data: sessions = [] } = useExerciseSessions();
   const { data: journal = [] } = useJournalEntries();
   const { data: stats, isLoading: statsLoading } = useUserStats();
+  const { data: activeConv } = useActiveConversation();
   const { mutate: saveMood, isPending: savingMood } = useCreateMoodCheckin();
+
+  const lastMessageHint = useMemo(() => {
+    const iso = activeConv?.last_message_at;
+    if (!iso) return 'Escríbele cuando lo necesites';
+    const deltaMs = Date.now() - new Date(iso).getTime();
+    const minutes = Math.floor(deltaMs / 60000);
+    if (minutes < 1) return 'Hace un momento';
+    if (minutes < 60) return `Hace ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Hace ${hours} ${hours === 1 ? 'hora' : 'horas'}`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `Hace ${days} ${days === 1 ? 'día' : 'días'}`;
+    const weeks = Math.floor(days / 7);
+    return `Hace ${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`;
+  }, [activeConv?.last_message_at]);
 
   // Counts in Santo Domingo time so "esta semana" matches the calendar week
   // the user actually lives in.
@@ -260,7 +277,9 @@ export default function HomeScreen() {
                 marginTop: 4,
               }}
             >
-              Último mensaje hace 2 días
+              {activeConv?.last_message_at
+                ? `Último mensaje ${lastMessageHint.toLowerCase()}`
+                : lastMessageHint}
             </Text>
           </View>
 
