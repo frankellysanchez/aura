@@ -1,403 +1,475 @@
-import React, { useState } from 'react';
-import {
-  Dimensions,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MotiView } from 'moti';
-import { Easing } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 
-import { Button } from '@/src/components/Button';
+import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCompleteOnboarding } from '@/src/features/profile/useCompleteOnboarding';
 import { useCurrentUser } from '@/src/lib/auth';
 import type { OnboardingData, Voice } from '@/src/data/database.types';
 
-const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
-const H_PADDING = 24;
-const GRID_GAP = 10;
+type ChipOption = { key: string; label: string; emoji?: string };
+type Step = {
+  key: keyof OnboardingData;
+  question: string[];
+  options: ChipOption[];
+  multi?: boolean;
+  /** Aura's line after the user picks. Receives the raw answer. */
+  reaction: (pick: string | string[]) => string;
+};
 
-type Tone = 'primary' | 'sage' | 'coral';
-type Option = { key: string; label: string; emoji: string; tone: Tone };
-type Step = { q: string; hint: string; opts: Option[]; multi: boolean };
-
-const QUIZ_STEPS: Step[] = [
+const STEPS: Step[] = [
   {
-    q: '¿Cómo te describirías hoy?',
-    hint: 'Elige el que más se acerque',
-    opts: [
-      { key: 'stressed', label: 'Estresado', emoji: '😩', tone: 'coral' },
-      { key: 'anxious', label: 'Ansioso', emoji: '😟', tone: 'primary' },
-      { key: 'sad', label: 'Triste', emoji: '😢', tone: 'primary' },
-      { key: 'ok', label: 'Bien', emoji: '🙂', tone: 'sage' },
+    key: 'mood',
+    question: ['¿Cómo te describirías hoy?'],
+    options: [
+      { key: 'stressed', label: 'Estresada', emoji: '😩' },
+      { key: 'anxious', label: 'Ansiosa', emoji: '😟' },
+      { key: 'sad', label: 'Triste', emoji: '😢' },
+      { key: 'ok', label: 'Bien', emoji: '🙂' },
     ],
-    multi: false,
+    reaction: (pick) => {
+      const answers: Record<string, string> = {
+        stressed: 'Gracias por decírmelo. El estrés acumulado se siente en todo el cuerpo — lo tengo presente.',
+        anxious: 'Te escucho. La ansiedad pide espacio, y aquí lo tienes.',
+        sad: 'Gracias por compartirlo. No tienes que cargar eso sola.',
+        ok: 'Me alegra saberlo. Estar bien también se cuida.',
+      };
+      return answers[pick as string] ?? 'Gracias por contarme.';
+    },
   },
   {
-    q: '¿Qué te trajo aquí?',
-    hint: 'Puedes elegir varios',
-    opts: [
-      { key: 'sleep', label: 'Dormir mejor', emoji: '😴', tone: 'primary' },
-      { key: 'anxiety', label: 'Manejar ansiedad', emoji: '💭', tone: 'coral' },
-      { key: 'mood', label: 'Entender mi ánimo', emoji: '🌿', tone: 'sage' },
-      { key: 'habits', label: 'Hábitos saludables', emoji: '✨', tone: 'primary' },
-      { key: 'selfcare', label: 'Auto-cuidado', emoji: '🌸', tone: 'coral' },
-      { key: 'clarity', label: 'Claridad mental', emoji: '🍃', tone: 'sage' },
-    ],
+    key: 'reasons',
+    question: ['¿Qué te trajo a MiTerapia?', 'Puedes elegir las que sientas.'],
     multi: true,
+    options: [
+      { key: 'sleep', label: 'Dormir mejor', emoji: '😴' },
+      { key: 'anxiety', label: 'Manejar ansiedad', emoji: '💭' },
+      { key: 'mood', label: 'Entender mi ánimo', emoji: '🌿' },
+      { key: 'habits', label: 'Hábitos saludables', emoji: '✨' },
+      { key: 'selfcare', label: 'Auto-cuidado', emoji: '🌸' },
+      { key: 'clarity', label: 'Claridad mental', emoji: '🍃' },
+    ],
+    reaction: () =>
+      'Anotado. Vamos a construir herramientas pensadas para eso, sin prisa.',
   },
   {
-    q: '¿Has hecho terapia antes?',
-    hint: 'Esto ayuda a Aura a adaptarse',
-    opts: [
-      { key: 'yes-now', label: 'Sí, actualmente', emoji: '✓', tone: 'sage' },
-      { key: 'yes-past', label: 'En el pasado', emoji: '◐', tone: 'primary' },
-      { key: 'no', label: 'Nunca', emoji: '○', tone: 'coral' },
-      { key: 'skip', label: 'Prefiero no decir', emoji: '—', tone: 'primary' },
+    key: 'therapy_experience',
+    question: ['¿Has hecho terapia antes?', 'Me ayuda a adaptarme a tu ritmo.'],
+    options: [
+      { key: 'yes-now', label: 'Sí, ahora mismo', emoji: '✓' },
+      { key: 'yes-past', label: 'En el pasado', emoji: '◐' },
+      { key: 'no', label: 'Nunca', emoji: '○' },
+      { key: 'skip', label: 'Prefiero no decir', emoji: '—' },
     ],
-    multi: false,
+    reaction: (pick) => {
+      const map: Record<string, string> = {
+        'yes-now': 'Qué bien. Lo que hacemos aquí puede sostener tu proceso.',
+        'yes-past': 'Entonces ya conoces el terreno. Vamos con lo que sabes.',
+        no: 'Empezamos juntas entonces, con lo que te sea cómodo.',
+        skip: 'Perfecto. Lo importante es el ahora.',
+      };
+      return map[pick as string] ?? '';
+    },
   },
   {
-    q: '¿Cuándo prefieres practicar?',
-    hint: 'Te enviaremos un recordatorio suave',
-    opts: [
-      { key: 'morning', label: 'Por la mañana', emoji: '🌅', tone: 'coral' },
-      { key: 'noon', label: 'A mediodía', emoji: '☀️', tone: 'sage' },
-      { key: 'evening', label: 'Por la tarde', emoji: '🌇', tone: 'primary' },
-      { key: 'night', label: 'Antes de dormir', emoji: '🌙', tone: 'primary' },
+    key: 'preferred_time',
+    question: ['¿Cuándo te vendrían bien nuestros encuentros?'],
+    options: [
+      { key: 'morning', label: 'Por la mañana', emoji: '🌅' },
+      { key: 'noon', label: 'A mediodía', emoji: '☀️' },
+      { key: 'evening', label: 'Por la tarde', emoji: '🌇' },
+      { key: 'night', label: 'Antes de dormir', emoji: '🌙' },
     ],
-    multi: false,
+    reaction: () =>
+      'Te acompañaré ahí. Puedes cambiar el recordatorio cuando quieras.',
   },
   {
-    q: '¿Cómo quieres que Aura te hable?',
-    hint: 'Puedes cambiarlo después',
-    opts: [
-      { key: 'warm', label: 'Cálida y cercana', emoji: '💛', tone: 'coral' },
-      { key: 'direct', label: 'Directa y clara', emoji: '→', tone: 'primary' },
-      { key: 'gentle', label: 'Suave y poética', emoji: '🌸', tone: 'sage' },
-      { key: 'balanced', label: 'Una mezcla', emoji: '◈', tone: 'primary' },
+    key: 'voice',
+    question: ['Última cosa — ¿cómo prefieres que te hable?'],
+    options: [
+      { key: 'warm', label: 'Cálida y cercana', emoji: '💛' },
+      { key: 'direct', label: 'Directa y clara', emoji: '→' },
+      { key: 'gentle', label: 'Suave y poética', emoji: '🌸' },
+      { key: 'balanced', label: 'Una mezcla', emoji: '◈' },
     ],
-    multi: false,
+    reaction: () => 'Así lo haré. Gracias por dejarme conocerte.',
   },
 ];
 
-/** Map the 5th-step picks to the voice enum the DB expects. */
-const VOICE_MAP: Record<string, Voice> = {
-  warm: 'warm',
-  direct: 'direct',
-  gentle: 'gentle',
-  balanced: 'balanced',
-};
+type Msg = { id: string; role: 'aura' | 'user'; content: string };
+
+const INTRO: string[] = [
+  'Hola. Soy Aura, tu acompañante en MiTerapia.',
+  'Antes de empezar, me gustaría conocerte un poquito.',
+  'No hay respuestas correctas — solo tú, contándome lo que sientes.',
+];
 
 export default function QuizScreen() {
-  const { t } = useTheme();
+  const { t, shadow } = useTheme();
   const router = useRouter();
   const user = useCurrentUser();
   const { mutateAsync: completeOnboarding, isPending: saving } =
     useCompleteOnboarding();
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const screenWidth = Dimensions.get('window').width;
 
-  const current = QUIZ_STEPS[step];
-  const picked = answers[step] ?? (current.multi ? [] : null);
-  const canContinue = current.multi
-    ? Array.isArray(picked) && picked.length > 0
-    : picked !== null;
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [stepIdx, setStepIdx] = useState<number>(-1); // -1 = intro in flight
+  const [selected, setSelected] = useState<string[]>([]);
+  const [awaitingPick, setAwaitingPick] = useState(false);
+  const [auraTyping, setAuraTyping] = useState(true);
+  const answersRef = useRef<Record<string, string | string[]>>({});
+  const scrollRef = useRef<ScrollView>(null);
+  const cancelled = useRef(false);
 
-  const toneColor: Record<Tone, string> = { primary: t.primary, sage: t.sage, coral: t.coral };
-  const toneTint: Record<Tone, string> = {
-    primary: t.primaryTint,
-    sage: t.sageTint,
-    coral: t.coralTint,
-  };
+  // Utility: delay helper that respects unmount
+  const wait = (ms: number) =>
+    new Promise<void>((r) => setTimeout(r, ms));
 
-  function toggle(key: string) {
-    setAnswers((a) => {
-      if (current.multi) {
-        const arr = (a[step] as string[]) ?? [];
-        return {
-          ...a,
-          [step]: arr.includes(key) ? arr.filter((k) => k !== key) : [...arr, key],
-        };
-      }
-      return { ...a, [step]: key };
-    });
+  // Add an Aura message with a small typing pause before it
+  async function auraSay(text: string, typingMs = 700): Promise<void> {
+    if (cancelled.current) return;
+    setAuraTyping(true);
+    await wait(typingMs);
+    if (cancelled.current) return;
+    setAuraTyping(false);
+    setMessages((prev) => [
+      ...prev,
+      { id: `${Date.now()}-${Math.random()}`, role: 'aura', content: text },
+    ]);
+    await wait(200);
   }
 
-  async function next() {
-    if (step < QUIZ_STEPS.length - 1) {
-      setDirection(1);
-      setStep(step + 1);
+  function userSay(text: string) {
+    setMessages((prev) => [
+      ...prev,
+      { id: `${Date.now()}-${Math.random()}`, role: 'user', content: text },
+    ]);
+  }
+
+  // Play the full scripted conversation.
+  useEffect(() => {
+    (async () => {
+      // Intro — three short messages
+      for (const line of INTRO) {
+        await auraSay(line, 900);
+      }
+      // First question
+      setStepIdx(0);
+    })();
+    return () => {
+      cancelled.current = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // When stepIdx changes, push the question messages + open the chip picker.
+  useEffect(() => {
+    if (stepIdx < 0 || stepIdx >= STEPS.length) return;
+    (async () => {
+      const step = STEPS[stepIdx];
+      for (const line of step.question) {
+        await auraSay(line, 650);
+      }
+      if (cancelled.current) return;
+      setSelected([]);
+      setAwaitingPick(true);
+      setAuraTyping(false);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepIdx]);
+
+  // Auto scroll on every new message / typing change
+  useEffect(() => {
+    const id = setTimeout(
+      () => scrollRef.current?.scrollToEnd({ animated: true }),
+      80
+    );
+    return () => clearTimeout(id);
+  }, [messages.length, auraTyping, awaitingPick]);
+
+  async function confirmPick() {
+    const step = STEPS[stepIdx];
+    if (selected.length === 0) return;
+
+    // Render user reply as a message
+    const labels = selected
+      .map((k) => step.options.find((o) => o.key === k)?.label ?? k)
+      .join(', ');
+    setAwaitingPick(false);
+    userSay(labels);
+
+    // Store answer
+    const value = step.multi ? selected : selected[0];
+    answersRef.current[step.key] = value;
+
+    // Aura reacts
+    await auraSay(step.reaction(value), 900);
+
+    // Advance or finish
+    if (stepIdx < STEPS.length - 1) {
+      setStepIdx(stepIdx + 1);
       return;
     }
+    // Finale
+    await auraSay('Ya estamos. Vamos a empezar.', 500);
+    await wait(400);
+    await finish();
+  }
 
-    // Last step — persist answers to the profile then move on.
+  async function finish() {
     if (!user) {
-      // Fallback: unauthenticated preview (public route). Just navigate.
       router.replace('/(tabs)');
       return;
     }
-
+    const a = answersRef.current;
+    const voicePick = (a.voice as string) ?? 'warm';
     const data: OnboardingData = {
-      mood: (answers[0] as string) ?? 'ok',
-      reasons: (answers[1] as string[]) ?? [],
-      therapy_experience: (answers[2] as string) ?? 'skip',
-      preferred_time: (answers[3] as string) ?? 'evening',
-      voice: VOICE_MAP[(answers[4] as string) ?? 'warm'] ?? 'warm',
+      mood: (a.mood as string) ?? 'ok',
+      reasons: (a.reasons as string[]) ?? [],
+      therapy_experience: (a.therapy_experience as string) ?? 'skip',
+      preferred_time: (a.preferred_time as string) ?? 'evening',
+      voice: (voicePick as Voice) ?? 'warm',
     };
-
     try {
       await completeOnboarding(data);
       router.replace('/(tabs)');
     } catch {
-      // The mutation layer already surfaces the error through React Query;
-      // stay on the final step so the user can retry "Finalizar".
+      // Caller sees the finale message and can tap Reintentar via the chip
     }
   }
 
-  function back() {
-    if (step === 0) {
-      router.back();
-      return;
-    }
-    setDirection(-1);
-    setStep(step - 1);
+  const currentStep =
+    stepIdx >= 0 && stepIdx < STEPS.length ? STEPS[stepIdx] : null;
+  const multi = currentStep?.multi ?? false;
+
+  function togglePick(key: string) {
+    if (!currentStep) return;
+    setSelected((prev) => {
+      if (multi) {
+        return prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      }
+      return [key];
+    });
   }
-
-  const progress = ((step + 1) / QUIZ_STEPS.length) * 100;
-  const progressShared = useSharedValue(progress);
-  progressShared.value = withTiming(progress, { duration: 500, easing: CUBIC });
-
-  const progressStyle = useAnimatedStyle(() => ({
-    width: `${progressShared.value}%`,
-  }));
-
-  const is2Col = current.opts.length > 4;
-  // width for a 2-col option, computed from actual screen width so it works on any phone
-  const colWidth = (screenWidth - H_PADDING * 2 - GRID_GAP) / 2;
 
   return (
-    <View style={[styles.root, { backgroundColor: t.bg }]}>
-      {/* top bar */}
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={back}
-          style={[
-            styles.backBtn,
-            { backgroundColor: t.surface, borderColor: t.border },
-          ]}
-        >
-          <Text style={{ color: t.text, fontSize: 18, lineHeight: 18 }}>‹</Text>
-        </Pressable>
-        <View style={[styles.progressTrack, { backgroundColor: t.borderStrong }]}>
-          <Animated.View style={[styles.progressFill, progressStyle]}>
-            <LinearGradient
-              colors={[t.sage, t.primary]}
-              style={{ flex: 1, borderRadius: 3 }}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-            />
-          </Animated.View>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={[styles.topBar, { borderBottomColor: t.border }]}>
+        <View style={{ flexShrink: 0 }}>
+          <AuraOrb size={32} intensity={0.8} speed={0.8} variant="compact" />
         </View>
-        <Text
-          style={{
-            fontFamily: fontFamily.mono,
-            fontSize: 11,
-            color: t.textMuted,
-            letterSpacing: 0.8,
-            minWidth: 36,
-            textAlign: 'right',
-          }}
-        >
-          {step + 1}/{QUIZ_STEPS.length}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              fontFamily: fontFamily.serifItalic,
+              fontSize: 18,
+              color: t.text,
+              lineHeight: 20,
+            }}
+          >
+            Aura
+          </Text>
+          <Text
+            style={{
+              fontFamily: fontFamily.mono,
+              fontSize: 10,
+              letterSpacing: 1,
+              color: t.textSubtle,
+              textTransform: 'uppercase',
+              marginTop: 2,
+            }}
+          >
+            Conociéndote
+          </Text>
+        </View>
       </View>
 
-      {/* question + options */}
-      <MotiView
-        key={step}
-        from={{ opacity: 0, translateX: direction * 24 }}
-        animate={{ opacity: 1, translateX: 0 }}
-        transition={{ type: 'timing', duration: 500, easing: CUBIC }}
+      <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 20, gap: 10 }}
       >
-        <Text
-          numberOfLines={2}
-          style={{
-            fontFamily: fontFamily.serifItalic,
-            fontSize: 28,
-            lineHeight: 32,
-            letterSpacing: -0.5,
-            color: t.text,
-          }}
-        >
-          {current.q}
-        </Text>
-        <Text
-          style={{
-            fontFamily: fontFamily.sans,
-            fontSize: 13,
-            color: t.textMuted,
-            marginTop: 8,
-            marginBottom: 20,
-          }}
-        >
-          {current.hint}
-        </Text>
-
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.optionsList}
-        >
-          {current.opts.map((o, i) => {
-            const isPicked = current.multi
-              ? (picked as string[]).includes(o.key)
-              : picked === o.key;
-            const rowIndex = Math.floor(i / 2);
-
-            return (
-              <MotiView
-                key={o.key}
-                from={{ opacity: 0, translateY: 10 }}
-                animate={{ opacity: 1, translateY: 0 }}
-                transition={{
-                  type: 'timing',
-                  duration: 500,
-                  easing: CUBIC,
-                  delay: i * 50,
-                }}
-                style={{
-                  width: is2Col ? colWidth : '100%',
-                  marginRight: is2Col && i % 2 === 0 ? GRID_GAP : 0,
-                  marginBottom: is2Col
-                    ? rowIndex === Math.floor((current.opts.length - 1) / 2)
-                      ? 0
-                      : GRID_GAP
-                    : i === current.opts.length - 1
-                      ? 0
-                      : GRID_GAP,
-                }}
+        {messages.map((m) => {
+          const isUser = m.role === 'user';
+          return (
+            <MotiView
+              key={m.id}
+              from={{ opacity: 0, translateY: 6 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 380 }}
+              style={{
+                alignSelf: isUser ? 'flex-end' : 'flex-start',
+                maxWidth: '82%',
+              }}
+            >
+              <View
+                style={[
+                  {
+                    backgroundColor: isUser ? t.primary : t.surface,
+                    borderRadius: 22,
+                    borderBottomRightRadius: isUser ? 6 : 22,
+                    borderBottomLeftRadius: isUser ? 22 : 6,
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
+                    borderWidth: isUser ? 0 : 1,
+                    borderColor: t.border,
+                  },
+                  isUser ? null : shadow,
+                ]}
               >
-                <Pressable
-                  onPress={() => toggle(o.key)}
+                <Text
                   style={{
-                    minHeight: is2Col ? 88 : 64,
-                    borderRadius: 18,
-                    backgroundColor: isPicked ? toneTint[o.tone] : t.surface,
-                    borderWidth: 1.5,
-                    borderColor: isPicked ? toneColor[o.tone] : t.border,
-                    flexDirection: is2Col ? 'column' : 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: is2Col ? 6 : 14,
-                    paddingVertical: is2Col ? 10 : 14,
-                    paddingHorizontal: is2Col ? 10 : 18,
-                    position: 'relative',
-                    shadowColor: isPicked ? toneColor[o.tone] : 'transparent',
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: isPicked ? 0.13 : 0,
-                    shadowRadius: 14,
-                    elevation: isPicked ? 2 : 0,
+                    fontFamily: fontFamily.sans,
+                    fontSize: 14.5,
+                    lineHeight: 20,
+                    color: isUser ? '#fff' : t.text,
                   }}
                 >
-                  <Text style={{ fontSize: is2Col ? 22 : 20 }}>{o.emoji}</Text>
+                  {m.content}
+                </Text>
+              </View>
+            </MotiView>
+          );
+        })}
+
+        {auraTyping && (
+          <MotiView
+            from={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            <View
+              style={[
+                {
+                  backgroundColor: t.surface,
+                  borderWidth: 1,
+                  borderColor: t.border,
+                  borderRadius: 22,
+                  borderBottomLeftRadius: 6,
+                  paddingVertical: 14,
+                  paddingHorizontal: 18,
+                  flexDirection: 'row',
+                  gap: 4,
+                  alignItems: 'center',
+                },
+                shadow,
+              ]}
+            >
+              {[0, 1, 2].map((i) => (
+                <MotiView
+                  key={i}
+                  from={{ translateY: 0, opacity: 0.4 }}
+                  animate={{ translateY: -5, opacity: 1 }}
+                  transition={{
+                    type: 'timing',
+                    duration: 600,
+                    delay: i * 150,
+                    loop: true,
+                    repeatReverse: true,
+                  }}
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 3.5,
+                    backgroundColor: t.primary,
+                  }}
+                />
+              ))}
+            </View>
+          </MotiView>
+        )}
+      </ScrollView>
+
+      {awaitingPick && currentStep && (
+        <View style={[styles.pickArea, { backgroundColor: t.bg, borderTopColor: t.border }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}
+          >
+            {currentStep.options.map((o) => {
+              const isPicked = selected.includes(o.key);
+              return (
+                <Pressable
+                  key={o.key}
+                  onPress={() => togglePick(o.key)}
+                  accessibilityState={{ selected: isPicked }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    borderRadius: 999,
+                    backgroundColor: isPicked ? t.primary : t.surface,
+                    borderWidth: 1,
+                    borderColor: isPicked ? t.primary : t.borderStrong,
+                  }}
+                >
+                  {o.emoji && (
+                    <Text style={{ fontSize: 15 }}>{o.emoji}</Text>
+                  )}
                   <Text
-                    numberOfLines={1}
                     style={{
                       fontFamily: fontFamily.sansMedium,
-                      fontSize: is2Col ? 13 : 15,
-                      color: isPicked ? toneColor[o.tone] : t.text,
-                      textAlign: 'center',
-                      flexShrink: 1,
+                      fontSize: 13,
+                      color: isPicked ? '#fff' : t.text,
                     }}
                   >
                     {o.label}
                   </Text>
-                  {isPicked && (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 8,
-                        right: 8,
-                        width: 18,
-                        height: 18,
-                        borderRadius: 9,
-                        backgroundColor: toneColor[o.tone],
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>✓</Text>
-                    </View>
-                  )}
                 </Pressable>
-              </MotiView>
-            );
-          })}
-        </ScrollView>
-      </MotiView>
-
-      <View style={{ marginTop: 16 }}>
-        <Button disabled={!canContinue || saving} onPress={next}>
-          {step === QUIZ_STEPS.length - 1
-            ? saving
-              ? 'Guardando…'
-              : 'Finalizar'
-            : 'Siguiente'}
-        </Button>
-      </View>
+              );
+            })}
+          </ScrollView>
+          <View style={{ paddingHorizontal: 20, paddingBottom: 24, paddingTop: 6 }}>
+            <Pressable
+              onPress={confirmPick}
+              disabled={selected.length === 0 || saving}
+              style={{
+                height: 52,
+                borderRadius: 16,
+                backgroundColor:
+                  selected.length > 0 ? t.primary : t.surfaceSubtle,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: saving ? 0.7 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: fontFamily.sansSemiBold,
+                  fontSize: 15,
+                  color: selected.length > 0 ? '#fff' : t.textMuted,
+                }}
+              >
+                {multi
+                  ? selected.length > 0
+                    ? `Enviar (${selected.length})`
+                    : 'Elige una o más'
+                  : 'Enviar'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    paddingHorizontal: H_PADDING,
-    paddingTop: 60,
-    paddingBottom: 28,
-    overflow: 'hidden',
-  },
   topBar: {
+    paddingTop: 40,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 24,
+    borderBottomWidth: 1,
   },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  progressTrack: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  optionsList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingBottom: 8,
+  pickArea: {
+    borderTopWidth: 1,
   },
 });
