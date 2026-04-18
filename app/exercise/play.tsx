@@ -41,6 +41,11 @@ export default function BreathingPlayerScreen() {
   const [phase, setPhase] = useState<Phase>('inhale');
   const [cycle, setCycle] = useState(1);
   const [elapsed, setElapsed] = useState(0);
+  // Mirror of `elapsed` read inside the phase-advance timer without
+  // re-running its effect (elapsed ticks every 100ms, so putting it in
+  // the effect's deps would keep cancelling the setTimeout before it
+  // could fire its 4/7/8-second trigger).
+  const elapsedRef = useRef(0);
 
   const scale = useSharedValue(0.55);
   const phaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -85,7 +90,7 @@ export default function BreathingPlayerScreen() {
       else if (phase === 'hold') setPhase('exhale');
       else {
         if (cycle >= totalCycles) {
-          persistSession(totalCycles, Math.round(elapsed));
+          persistSession(totalCycles, Math.round(elapsedRef.current));
           router.back();
           return;
         }
@@ -96,13 +101,17 @@ export default function BreathingPlayerScreen() {
     return () => {
       if (phaseTimer.current) clearTimeout(phaseTimer.current);
     };
-  }, [phase, playing, cycle, router, elapsed, persistSession, totalCycles]);
+  }, [phase, playing, cycle, router, persistSession, totalCycles]);
 
   // Elapsed timer
   useEffect(() => {
     if (!playing) return;
     tickTimer.current = setInterval(() => {
-      setElapsed((e) => e + 0.1);
+      setElapsed((e) => {
+        const next = e + 0.1;
+        elapsedRef.current = next;
+        return next;
+      });
     }, 100);
     return () => {
       if (tickTimer.current) clearInterval(tickTimer.current);
