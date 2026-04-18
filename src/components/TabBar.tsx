@@ -131,7 +131,7 @@ function TabButton({
     <Pressable onPress={onPress} style={styles.tabBtn}>
       <Animated.View style={[styles.tabInner, pillStyle]}>
         {ion ? (
-          <AnimatedIonicons name={ion} size={24} style={iconStyle} />
+          <AnimatedIonicons name={ion} size={20} style={iconStyle} />
         ) : (
           <Animated.Text
             style={[
