@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
@@ -15,26 +16,39 @@ import { fontFamily } from '@/src/theme/typography';
 import { useCreateExerciseSession } from '@/src/features/exercise/useCreateExerciseSession';
 
 type Phase = 'inhale' | 'hold' | 'exhale';
+type Rhythm = 'classic' | 'sleep';
 
-const DURATIONS: Record<Phase, number> = { inhale: 4, hold: 7, exhale: 8 };
+// classic = Dr. Weil's 4-7-8. sleep = gentler 4-0-6 used by the Sleep
+// Relaxation exercise: inhale, no hold, long exhale, loop.
+const RHYTHMS: Record<Rhythm, Record<Phase, number>> = {
+  classic: { inhale: 4, hold: 7, exhale: 8 },
+  sleep: { inhale: 4, hold: 0, exhale: 6 },
+};
+
 const LABELS: Record<Phase, string> = {
   inhale: 'Inhala',
   hold: 'Sostén',
   exhale: 'Exhala',
 };
 const DEFAULT_CYCLES = 8;
-const CYCLE_SECS = DURATIONS.inhale + DURATIONS.hold + DURATIONS.exhale;
 
 export default function BreathingPlayerScreen() {
   const { t } = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string; cycles?: string }>();
+  const params = useLocalSearchParams<{
+    id?: string;
+    cycles?: string;
+    rhythm?: string;
+  }>();
   const exerciseId = params.id ?? '4-7-8';
+  const rhythm: Rhythm = params.rhythm === 'sleep' ? 'sleep' : 'classic';
+  const durations = RHYTHMS[rhythm];
+  const cycleSecs = durations.inhale + durations.hold + durations.exhale;
   const totalCycles = useMemo(() => {
     const parsed = Number.parseInt(params.cycles ?? '', 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_CYCLES;
   }, [params.cycles]);
-  const totalSecs = totalCycles * CYCLE_SECS;
+  const totalSecs = totalCycles * cycleSecs;
 
   const { mutate: saveSession } = useCreateExerciseSession();
   const [playing, setPlaying] = useState(true);
@@ -75,21 +89,37 @@ export default function BreathingPlayerScreen() {
   // Animate the orb scale based on the current phase
   useEffect(() => {
     const target = phase === 'exhale' ? 0.55 : 1;
-    const duration = DURATIONS[phase] * 1000;
+    const duration = durations[phase] * 1000;
     scale.value = withTiming(target, {
       duration,
       easing: Easing.bezier(0.45, 0, 0.55, 1),
     });
-  }, [phase, scale]);
+  }, [phase, scale, durations]);
+
+  // Fire a light haptic pulse whenever the phase flips so the user can
+  // follow the exercise with eyes closed. Skipping on first mount
+  // ('inhale' is already the default) to avoid a buzz at t=0.
+  const firstPhaseRef = useRef(true);
+  useEffect(() => {
+    if (firstPhaseRef.current) {
+      firstPhaseRef.current = false;
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  }, [phase]);
 
   // Advance phases
   useEffect(() => {
     if (!playing) return;
     phaseTimer.current = setTimeout(() => {
-      if (phase === 'inhale') setPhase('hold');
+      // Skip the hold phase entirely when its duration is 0 (sleep rhythm)
+      if (phase === 'inhale') setPhase(durations.hold > 0 ? 'hold' : 'exhale');
       else if (phase === 'hold') setPhase('exhale');
       else {
         if (cycle >= totalCycles) {
+          Haptics.notificationAsync(
+            Haptics.NotificationFeedbackType.Success
+          ).catch(() => {});
           persistSession(totalCycles, Math.round(elapsedRef.current));
           router.back();
           return;
@@ -97,11 +127,11 @@ export default function BreathingPlayerScreen() {
         setCycle((c) => c + 1);
         setPhase('inhale');
       }
-    }, DURATIONS[phase] * 1000);
+    }, durations[phase] * 1000);
     return () => {
       if (phaseTimer.current) clearTimeout(phaseTimer.current);
     };
-  }, [phase, playing, cycle, router, persistSession, totalCycles]);
+  }, [phase, playing, cycle, router, persistSession, totalCycles, durations]);
 
   // Elapsed timer
   useEffect(() => {
@@ -202,7 +232,7 @@ export default function BreathingPlayerScreen() {
           <AuraOrb size={240} intensity={0} speed={0} variant="compact" />
           <View style={styles.phaseOverlay} pointerEvents="none">
             <Text style={styles.phaseLabel}>{LABELS[phase]}</Text>
-            <Text style={styles.phaseSeconds}>{DURATIONS[phase]}s</Text>
+            <Text style={styles.phaseSeconds}>{durations[phase]}s</Text>
           </View>
         </Animated.View>
       </View>

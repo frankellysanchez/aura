@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -10,12 +10,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MotiView } from 'moti';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCreateJournalEntry } from '@/src/features/journal/useCreateJournalEntry';
+import { useCreateExerciseSession } from '@/src/features/exercise/useCreateExerciseSession';
 import { authErrorMessage } from '@/src/features/auth/errors';
 
 const MOODS = ['😔', '🌧', '⛅', '🌤', '☀️', '✨'];
@@ -28,14 +29,33 @@ const PROMPTS = [
   '¿Qué te costó hoy?',
 ];
 
+// Seed presets for journal prompts launched from other places in the
+// app (e.g. the Gratitud exercise jumps here with an empty list of 3).
+const PROMPT_TEMPLATES: Record<
+  string,
+  { title: string; body: string; promptIndex: number; exerciseId?: string }
+> = {
+  gratitud: {
+    title: 'Gratitud del día',
+    body: 'Hoy agradezco:\n1. \n2. \n3. \n\n#gratitud',
+    promptIndex: 3,
+    exerciseId: 'gratitude',
+  },
+};
+
 export default function JournalNewScreen() {
   const { t } = useTheme();
   const router = useRouter();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const params = useLocalSearchParams<{ prompt?: string }>();
+  const template = params.prompt ? PROMPT_TEMPLATES[params.prompt] : undefined;
+
+  const [title, setTitle] = useState(template?.title ?? '');
+  const [body, setBody] = useState(template?.body ?? '');
   const [mood, setMood] = useState<string | null>(null);
-  const [promptIndex, setPromptIndex] = useState(0);
+  const [promptIndex, setPromptIndex] = useState(template?.promptIndex ?? 0);
   const { mutateAsync: save, isPending: saving } = useCreateJournalEntry();
+  const { mutate: saveSession } = useCreateExerciseSession();
+  const startedAt = useMemo(() => Date.now(), []);
 
   const canSave = !saving && Boolean(body.trim() || title.trim());
 
@@ -51,6 +71,15 @@ export default function JournalNewScreen() {
           m[1].toLowerCase()
         ),
       });
+      // If the journal was opened from an exercise (e.g. Gratitud), log
+      // the session so the user's stats and achievements pick it up.
+      if (template?.exerciseId) {
+        saveSession({
+          exerciseId: template.exerciseId,
+          cyclesCompleted: 1,
+          durationSeconds: Math.round((Date.now() - startedAt) / 1000),
+        });
+      }
       router.back();
     } catch (err) {
       Alert.alert('No se pudo guardar', authErrorMessage(err));

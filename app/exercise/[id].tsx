@@ -109,8 +109,75 @@ const EXERCISES: Record<string, ExerciseContent> = {
 };
 
 const PHASE_SECONDS = 4 + 7 + 8; // one 4-7-8 breathing cycle lasts 19s
-function cyclesForMinutes(minutes: number): number {
-  return Math.max(3, Math.ceil((minutes * 60) / PHASE_SECONDS));
+const SLEEP_CYCLE_SECONDS = 4 + 0 + 6; // sleep rhythm: inhale 4, exhale 6
+
+function cyclesForMinutes(minutes: number, rhythm: 'classic' | 'sleep' = 'classic'): number {
+  const per = rhythm === 'sleep' ? SLEEP_CYCLE_SECONDS : PHASE_SECONDS;
+  return Math.max(3, Math.ceil((minutes * 60) / per));
+}
+
+function totalLabel(slug: string, minutes: number): string {
+  switch (slug) {
+    case '5-4-3-2-1':
+      return '5 sentidos';
+    case 'cbt-thoughts':
+      return '3 pasos';
+    case 'body-scan':
+      return '15 zonas';
+    case 'gratitude':
+      return '3 gratitudes';
+    case 'sleep-relax':
+      return `${cyclesForMinutes(minutes, 'sleep')} ciclos`;
+    default:
+      return `${cyclesForMinutes(minutes)} ciclos`;
+  }
+}
+
+// Each slug dispatches to its own player screen. Anything not in this
+// map falls through to the 4-7-8 breathing player.
+function startExercise(
+  id: string,
+  minutes: number,
+  go: (href: {
+    pathname:
+      | '/exercise/play'
+      | '/exercise/grounding'
+      | '/exercise/cbt'
+      | '/exercise/body-scan'
+      | '/journal/new';
+    params?: Record<string, string>;
+  }) => void
+) {
+  switch (id) {
+    case '5-4-3-2-1':
+      go({ pathname: '/exercise/grounding', params: { id } });
+      return;
+    case 'cbt-thoughts':
+      go({ pathname: '/exercise/cbt', params: { id } });
+      return;
+    case 'body-scan':
+      go({ pathname: '/exercise/body-scan', params: { id } });
+      return;
+    case 'gratitude':
+      go({ pathname: '/journal/new', params: { prompt: 'gratitud' } });
+      return;
+    case 'sleep-relax':
+      go({
+        pathname: '/exercise/play',
+        params: {
+          id,
+          rhythm: 'sleep',
+          cycles: String(cyclesForMinutes(minutes, 'sleep')),
+        },
+      });
+      return;
+    case '4-7-8':
+    default:
+      go({
+        pathname: '/exercise/play',
+        params: { id, cycles: String(cyclesForMinutes(minutes)) },
+      });
+  }
 }
 
 export default function ExerciseDetailScreen() {
@@ -179,7 +246,7 @@ export default function ExerciseDetailScreen() {
             {[
               [`${exercise.minutes} min`, 'Duración'],
               [exercise.level, 'Nivel'],
-              [`${cyclesForMinutes(exercise.minutes)} ciclos`, 'Total'],
+              [totalLabel(id ?? '4-7-8', exercise.minutes), 'Total'],
             ].map(([v, l]) => (
               <View key={l}>
                 <Text
@@ -291,13 +358,9 @@ export default function ExerciseDetailScreen() {
         <View style={{ paddingHorizontal: 20, paddingBottom: 30, backgroundColor: t.bg }}>
           <Button
             onPress={() =>
-              router.push({
-                pathname: '/exercise/play',
-                params: {
-                  id: id ?? '4-7-8',
-                  cycles: String(cyclesForMinutes(exercise.minutes)),
-                },
-              })
+              startExercise(id ?? '4-7-8', exercise.minutes, (href) =>
+                router.push(href)
+              )
             }
           >
             Empezar ejercicio
