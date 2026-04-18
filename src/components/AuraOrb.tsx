@@ -15,6 +15,13 @@ type Props = {
   size?: number;
   speed?: number;
   intensity?: number;
+  /**
+   * 'full' (default) draws the drop shadow, breathing halo and orbiting
+   * particles — canvas grows past `size` to fit them.
+   * 'compact' renders sphere-only at exactly `size`, with no halo or dots,
+   * so the component hugs its visual bounds. Useful for tight headers.
+   */
+  variant?: 'full' | 'compact';
 };
 
 /**
@@ -31,8 +38,14 @@ type Props = {
  *  2. Base lightened: the dark stop moves to the very edge only, and the mid
  *     stop hits later. Inset shadow dialed back. Drop shadow almost removed.
  */
-export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
+export function AuraOrb({
+  size = 200,
+  speed = 1,
+  intensity = 1,
+  variant = 'full',
+}: Props) {
   const clock = useClock();
+  const compact = variant === 'compact';
 
   const tick = useDerivedValue(() => clock.value / 1000);
   const breath = useDerivedValue(
@@ -41,10 +54,11 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
   const scale = useDerivedValue(() => 1 + 0.06 * breath.value * intensity);
   const glow = useDerivedValue(() => 0.5 + 0.5 * breath.value);
 
-  // Particles orbit at ~0.68·size plus wobble, so small orbs clip them when
-  // the canvas is only 1.8·size wide. Guarantee ~24px of room around the
-  // sphere for the particle radius (6) + blur (2) + wobble (8) + safety.
-  const canvasSize = Math.max(size * 1.8, size + 48);
+  // Full mode reserves room for the halo (1.5·r) + orbiting particles; the
+  // compact mode renders only the sphere so the bounding box equals `size`.
+  const canvasSize = compact
+    ? size
+    : Math.max(size * 1.8, size + 48);
   const cx = canvasSize / 2;
   const cy = canvasSize / 2;
   const radius = size / 2;
@@ -91,29 +105,33 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
       }}
     >
       <Canvas style={{ width: canvasSize, height: canvasSize }}>
-        {/* Very subtle drop shadow */}
-        <Circle cx={cx} cy={cy + 8} r={scaledRadius} opacity={0.08}>
-          <RadialGradient
-            c={vec(cx, cy + 8)}
-            r={radius * 1.05}
-            colors={['rgba(0,0,0,0.5)', 'transparent']}
-            positions={[0.7, 1]}
-          />
-          <BlurMask blur={16} style="normal" />
-        </Circle>
+        {!compact && (
+          <>
+            {/* Very subtle drop shadow */}
+            <Circle cx={cx} cy={cy + 8} r={scaledRadius} opacity={0.08}>
+              <RadialGradient
+                c={vec(cx, cy + 8)}
+                r={radius * 1.05}
+                colors={['rgba(0,0,0,0.5)', 'transparent']}
+                positions={[0.7, 1]}
+              />
+              <BlurMask blur={16} style="normal" />
+            </Circle>
 
-        {/* Outer breathing halo */}
-        <Group>
-          <Circle cx={cx} cy={cy} r={haloRadius} opacity={haloOpacity}>
-            <RadialGradient
-              c={vec(cx, cy)}
-              r={radius * 1.5}
-              colors={['rgba(168,158,198,0.25)', 'transparent']}
-              positions={[0, 0.6]}
-            />
-            <BlurMask blur={22} style="normal" />
-          </Circle>
-        </Group>
+            {/* Outer breathing halo */}
+            <Group>
+              <Circle cx={cx} cy={cy} r={haloRadius} opacity={haloOpacity}>
+                <RadialGradient
+                  c={vec(cx, cy)}
+                  r={radius * 1.5}
+                  colors={['rgba(168,158,198,0.25)', 'transparent']}
+                  positions={[0, 0.6]}
+                />
+                <BlurMask blur={22} style="normal" />
+              </Circle>
+            </Group>
+          </>
+        )}
 
         {/* 1. Base — radial. Lightened again so the purple reads as a soft
               pastel lavender rather than a mid-tone. Mid stop at 0.78 so the
@@ -191,8 +209,8 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
           />
         </Circle>
 
-        {/* 7. Orbiting particles */}
-        <Group>
+        {/* 7. Orbiting particles — full variant only */}
+        {!compact && <Group>
           {particleData.map((p, i) => (
             <Circle
               key={i}
@@ -205,7 +223,7 @@ export function AuraOrb({ size = 200, speed = 1, intensity = 1 }: Props) {
               <BlurMask blur={2} style="solid" />
             </Circle>
           ))}
-        </Group>
+        </Group>}
       </Canvas>
     </View>
   );
