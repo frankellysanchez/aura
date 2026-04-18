@@ -203,13 +203,13 @@ export default function ProfileScreen() {
       {/* upsell */}
       <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
         <LinearGradient
-          colors={[t.primary, '#8A6FB5']}
+          colors={['#D88878', '#A8584C']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ borderRadius: 22, padding: 20, overflow: 'hidden', position: 'relative' }}
         >
           <View style={{ position: 'absolute', right: -30, top: -30, opacity: 0.95 }}>
-            <AuraOrb size={120} intensity={1.2} tone="cream" />
+            <AuraOrb size={120} intensity={1.2} />
           </View>
           <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1.4, opacity: 0.85, color: '#fff', textTransform: 'uppercase' }}>
             Plus

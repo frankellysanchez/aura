@@ -121,13 +121,13 @@ export default function PracticeScreen() {
       {/* feature card */}
       <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
         <LinearGradient
-          colors={[t.primary, t.primary + 'DD']}
+          colors={[t.sage, '#7E8F7A']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ borderRadius: 28, padding: 22, overflow: 'hidden' }}
         >
           <View style={{ position: 'absolute', right: -30, bottom: -30, opacity: 0.95 }}>
-            <AuraOrb size={140} intensity={1.3} tone="cream" />
+            <AuraOrb size={140} intensity={1.3} />
           </View>
           <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1.4, opacity: 0.8, color: '#fff', textTransform: 'uppercase' }}>
             Destacado hoy
