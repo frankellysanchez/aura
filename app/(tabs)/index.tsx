@@ -100,7 +100,17 @@ export default function HomeScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Text style={{ color: '#fff', fontFamily: fontFamily.sansSemiBold, fontSize: 18 }}>{initial}</Text>
+            <Text
+              style={{
+                color: '#fff',
+                fontFamily: fontFamily.sansSemiBold,
+                fontSize: 22,
+                lineHeight: 24,
+                includeFontPadding: false,
+              }}
+            >
+              {initial}
+            </Text>
           </LinearGradient>
         </View>
         <Text style={{ fontFamily: fontFamily.serifItalic, fontSize: 34, letterSpacing: -0.8, lineHeight: 37, color: t.text, marginTop: 8 }}>

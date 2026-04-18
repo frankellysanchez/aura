@@ -19,7 +19,7 @@ const TAB_META: Record<string, { label: string; icon: string }> = {
   chat: { label: 'Aura', icon: '◎' },
   practice: { label: 'Práctica', icon: '⊙' },
   progress: { label: 'Progreso', icon: '∿' },
-  profile: { label: 'Perfil', icon: '☻' },
+  profile: { label: 'Perfil', icon: '👤' },
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
