@@ -9,6 +9,7 @@ import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useProfile } from '@/src/features/profile/useProfile';
+import { useTodayMoodCheckin } from '@/src/features/mood/useMoodCheckins';
 
 const CUBIC = Easing.bezier(0.22, 1, 0.36, 1);
 const MOODS = [
@@ -23,7 +24,12 @@ export default function HomeScreen() {
   const { t, shadow } = useTheme();
   const router = useRouter();
   const { data: profile } = useProfile();
-  const [mood, setMood] = useState<number | null>(null);
+  const { data: todayCheckin } = useTodayMoodCheckin();
+  // Home's emoji picker is preview-only — the actual save lives in /mood.
+  // When today's check-in exists, pre-select it so the UI matches reality.
+  const selectedIndex = todayCheckin ? todayCheckin.value - 1 : null;
+  const [mood, setMood] = useState<number | null>(selectedIndex);
+  const alreadyToday = !!todayCheckin;
 
   const displayName = profile?.name?.trim() || '';
   const initial = displayName.charAt(0).toUpperCase() || '·';
@@ -76,17 +82,31 @@ export default function HomeScreen() {
         <Pressable onPress={() => router.push('/mood')} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, padding: 22 }, shadow]}>
           <View style={[styles.headerRow, { marginBottom: 18 }]}>
             <Text style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 13, color: t.text, letterSpacing: -0.1 }}>
-              Check-in diario
+              {alreadyToday ? 'Check-in de hoy' : 'Check-in diario'}
             </Text>
-            <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: t.primaryTint }}>
-              <Text style={{ fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 1, color: t.primary }}>
-                +10 XP
+            <View
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 6,
+                backgroundColor: alreadyToday ? t.sageTint : t.primaryTint,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: fontFamily.mono,
+                  fontSize: 10,
+                  letterSpacing: 1,
+                  color: alreadyToday ? t.sage : t.primary,
+                }}
+              >
+                {alreadyToday ? 'HECHO ✓' : '+10 XP'}
               </Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {MOODS.map((m) => {
-              const picked = mood === m.key;
+              const picked = (mood ?? selectedIndex) === m.key;
               return (
                 <Pressable key={m.key} onPress={() => setMood(m.key)} style={{ alignItems: 'center', gap: 6 }}>
                   <MotiView

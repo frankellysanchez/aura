@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   Dimensions,
   Pressable,
   ScrollView,
@@ -16,6 +17,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from '@/src/components/Button';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useCreateMoodCheckin } from '@/src/features/mood/useCreateMoodCheckin';
+import { authErrorMessage } from '@/src/features/auth/errors';
 
 type Mood = { v: 1 | 2 | 3 | 4 | 5; emoji: string; label: string; color: string };
 type EmotionGroup = { g: string; items: string[] };
@@ -72,9 +75,24 @@ export default function MoodScreen() {
     }
   }
 
-  function next() {
-    if (step < 3) setStep(step + 1);
-    else router.back();
+  const { mutateAsync: save, isPending: saving } = useCreateMoodCheckin();
+
+  async function next() {
+    if (step < 3) {
+      setStep(step + 1);
+      return;
+    }
+    try {
+      await save({
+        value: moodV,
+        emotions,
+        factors,
+        note: note.trim() || null,
+      });
+      router.back();
+    } catch (err) {
+      Alert.alert('No se pudo guardar', authErrorMessage(err));
+    }
   }
 
   function back() {
@@ -139,8 +157,12 @@ export default function MoodScreen() {
       </ScrollView>
 
       <View style={{ paddingHorizontal: 24, paddingBottom: 30, paddingTop: 8 }}>
-        <Button onPress={next}>
-          {step === 3 ? 'Guardar check-in' : 'Siguiente'}
+        <Button disabled={saving} onPress={next}>
+          {step === 3
+            ? saving
+              ? 'Guardando…'
+              : 'Guardar check-in'
+            : 'Siguiente'}
         </Button>
       </View>
     </View>
