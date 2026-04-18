@@ -29,9 +29,9 @@ import {
   cancelDailyReminder,
   requestNotificationPermission,
   scheduleDailyReminder,
-  sendTestNotification,
 } from '@/src/lib/notifications';
 import { setNarrationEnabled, speak } from '@/src/lib/speech';
+import { StateScreen } from '@/src/components/states/StateScreen';
 
 /**
  * Item-level mock handlers. Each shows a short toast-style Alert so the tap
@@ -94,7 +94,6 @@ const GROUPS: Group[] = [
       { id: 'aura', label: 'Mensajes de Aura', toggle: true, initialOn: true, icon: '💬' },
       { id: 'weekly', label: 'Resumen semanal', sub: 'Domingos', toggle: true, initialOn: false, icon: '📊' },
       { id: 'narration', label: 'Narración por voz', sub: 'Aura lee los ejercicios en voz alta', toggle: true, initialOn: true, icon: '🎙' },
-      { id: 'testnotif', label: 'Enviar prueba', sub: 'Llega en unos segundos', icon: '✉' },
     ],
   },
   {
@@ -120,7 +119,6 @@ const GROUPS: Group[] = [
       { id: 'feedback', label: 'Enviar comentarios', icon: '💌' },
       { id: 'terms', label: 'Términos de uso', icon: '📄' },
       { id: 'privacy', label: 'Política de privacidad', icon: '🔐' },
-      { id: 'states', label: 'Vista previa de estados', sub: 'Preview de empty/loading/error', icon: '◇' },
     ],
   },
 ];
@@ -151,22 +149,6 @@ export default function SettingsScreen() {
     }
   };
 
-  const onSendTest = async () => {
-    try {
-      await sendTestNotification();
-      Alert.alert('Prueba enviada', 'La notificación llegará en unos segundos.');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'error';
-      if (msg === 'permission_denied') {
-        Alert.alert(
-          'Permiso denegado',
-          'Activa las notificaciones de MiTerapia desde Configuración de tu teléfono.'
-        );
-      } else {
-        Alert.alert('No pudimos enviar la prueba', msg);
-      }
-    }
-  };
 
   // Initial toggle state comes from hardcoded item defaults; the daily
   // reminder is overridden by the profile's real value when it arrives.
@@ -305,19 +287,15 @@ export default function SettingsScreen() {
                     ? () => router.push('/settings/edit-profile')
                     : it.id === 'theme'
                       ? () => setAppearanceOpen(true)
-                      : it.id === 'states'
-                        ? () => router.push('/states-demo')
-                        : it.id === 'export'
-                          ? onExport
-                          : it.id === 'testnotif'
-                            ? onSendTest
-                            : it.id === 'terms'
-                              ? () => router.push('/legal/terms')
-                              : it.id === 'privacy'
-                                ? () => router.push('/legal/privacy')
-                                : mock
-                                  ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
-                                  : undefined;
+                      : it.id === 'export'
+                        ? onExport
+                        : it.id === 'terms'
+                          ? () => router.push('/legal/terms')
+                          : it.id === 'privacy'
+                            ? () => router.push('/legal/privacy')
+                            : mock
+                              ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
+                              : undefined;
                 const onToggle =
                   it.id === 'daily'
                     ? onToggleDaily
@@ -444,6 +422,13 @@ export default function SettingsScreen() {
         }}
         onClose={() => setAppearanceOpen(false)}
       />
+
+      {/* Full-screen loading ritual while the export function runs.
+          Lets the user know Aura is packaging their data — beats a
+          blank tap with no feedback. */}
+      <Modal visible={exporting} transparent animationType="fade">
+        <StateScreen kind="loading" />
+      </Modal>
     </View>
   );
 }

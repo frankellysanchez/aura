@@ -85,7 +85,6 @@ function ThemedShell() {
         <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />
         <Stack.Screen name="achievements" />
         <Stack.Screen name="goals" />
-        <Stack.Screen name="states-demo" />
         {/* Swipe-right on iOS pops the current stack screen. The tabs are
             one of those screens, so swiping from inside a tab was popping
             (tabs) off and dumping the user onto whatever was behind it

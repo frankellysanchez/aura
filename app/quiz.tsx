@@ -4,6 +4,7 @@ import { MotiView } from 'moti';
 import { useRouter } from 'expo-router';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
+import { StateScreen } from '@/src/components/states/StateScreen';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCompleteOnboarding } from '@/src/features/profile/useCompleteOnboarding';
@@ -119,6 +120,11 @@ export default function QuizScreen() {
   const [selected, setSelected] = useState<string[]>([]);
   const [awaitingPick, setAwaitingPick] = useState(false);
   const [auraTyping, setAuraTyping] = useState(true);
+  // 'awakening' shows the StateScreen ritual before the first intro message.
+  // 'finalizing' shows it again while we persist onboarding + redirect.
+  const [phase, setPhase] = useState<'awakening' | 'chat' | 'finalizing'>(
+    'awakening'
+  );
   const answersRef = useRef<Record<string, string | string[]>>({});
   const scrollRef = useRef<ScrollView>(null);
   const cancelled = useRef(false);
@@ -151,7 +157,12 @@ export default function QuizScreen() {
   // Play the full scripted conversation.
   useEffect(() => {
     (async () => {
-      // Intro — three short messages
+      // Ritual pause — let the "Aura is waking up" StateScreen breathe
+      // before we drop into the chat. Gives the first-ever open a
+      // ceremonial feel instead of slamming into a form.
+      await wait(1600);
+      if (cancelled.current) return;
+      setPhase('chat');
       for (const line of INTRO) {
         await auraSay(line, 900);
       }
@@ -214,7 +225,11 @@ export default function QuizScreen() {
     }
     // Finale
     await auraSay('Ya estamos. Vamos a empezar.', 500);
-    await wait(400);
+    await wait(500);
+    // Hand off to the finalizing StateScreen so the save + redirect
+    // reads as a deliberate moment instead of a hard cut.
+    setPhase('finalizing');
+    await wait(200);
     await finish();
   }
 
@@ -234,9 +249,14 @@ export default function QuizScreen() {
     };
     try {
       await completeOnboarding(data);
+      // Hold the ritual pause for ~1.2s so the user sees the loading
+      // screen land before the tabs appear.
+      await wait(1200);
       router.replace('/(tabs)');
     } catch {
-      // Caller sees the finale message and can tap Reintentar via the chip
+      // Drop back to the chat so the user can see the final line and
+      // close the screen manually if the save failed.
+      setPhase('chat');
     }
   }
 
@@ -252,6 +272,10 @@ export default function QuizScreen() {
       }
       return [key];
     });
+  }
+
+  if (phase !== 'chat') {
+    return <StateScreen kind="loading" />;
   }
 
   return (
