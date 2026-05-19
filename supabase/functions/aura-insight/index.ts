@@ -20,6 +20,12 @@ const RATE_WINDOW_SECONDS = 60;
 const RATE_MAX_REQUESTS = 5;
 const RATE_ENDPOINT = 'insight';
 
+// Free users get N insight generations per calendar month. The 24h cache
+// means a free user hitting the tab daily only triggers one real Claude
+// call per day, so 3/month ≈ once every 10 days — enough to feel the
+// feature, scarce enough to justify the upgrade.
+const FREE_MONTHLY_QUOTA = 3;
+
 function corsHeaders(origin?: string) {
   return {
     'Access-Control-Allow-Origin': origin ?? '*',
@@ -147,7 +153,7 @@ serve(async (req: Request) => {
     const { data: rl } = await admin
       .schema('miterapia')
       .from('aura_rate_limits')
-      .select('*')
+      .select('request_count, window_start')
       .eq('user_id', user.id)
       .eq('endpoint', RATE_ENDPOINT)
       .maybeSingle();
@@ -184,6 +190,9 @@ serve(async (req: Request) => {
   }
 
   // --- Cache hit? -------------------------------------------------------
+  // Serve cached insight before the plan / quota check: returning a
+  // cached row doesn't call Claude and costs us nothing, so there's no
+  // reason to gate it. The quota only protects fresh generations.
   const { data: cached } = await admin
     .schema('miterapia')
     .from('aura_insights')
@@ -196,6 +205,58 @@ serve(async (req: Request) => {
       (Date.now() - new Date(cached.generated_at).getTime()) / (1000 * 60 * 60);
     if (ageHours < CACHE_TTL_HOURS) {
       return json({ content: cached.content, cached: true }, 200, origin);
+    }
+  }
+
+  // --- Plan gate for fresh generation ----------------------------------
+  // Past this point we're about to call Claude. Enforce the monthly
+  // quota for free users. Plus skips the check.
+  const { data: planRow } = await admin
+    .schema('miterapia')
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const isPlus = planRow?.plan === 'plus' || planRow?.plan === 'pro';
+  const periodStart = new Date(
+    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+  )
+    .toISOString()
+    .slice(0, 10);
+
+  if (!isPlus) {
+    const { data: usage } = await admin
+      .schema('miterapia')
+      .from('aura_usage_monthly')
+      .select('request_count')
+      .eq('user_id', user.id)
+      .eq('endpoint', RATE_ENDPOINT)
+      .eq('period_start', periodStart)
+      .maybeSingle();
+
+    const used = usage?.request_count ?? 0;
+    if (used >= FREE_MONTHLY_QUOTA) {
+      // Return the stale cached insight if we have one, so the UI still
+      // shows something instead of an error. Client can decide whether
+      // to nudge toward the paywall.
+      if (cached) {
+        return json(
+          { content: cached.content, cached: true, quotaExceeded: true },
+          200,
+          origin
+        );
+      }
+      return json(
+        {
+          error: 'quota_exceeded',
+          quota: FREE_MONTHLY_QUOTA,
+          used,
+          resetsOn: periodStart,
+        },
+        402,
+        origin
+      );
     }
   }
 
@@ -339,6 +400,13 @@ serve(async (req: Request) => {
       },
       { onConflict: 'user_id' }
     );
+
+  // --- Count against monthly quota (after successful Claude call) ----
+  await admin.rpc('miterapia_bump_usage_monthly', {
+    p_user_id: user.id,
+    p_endpoint: RATE_ENDPOINT,
+    p_period_start: periodStart,
+  });
 
   return json({ content: clean, cached: false }, 200, origin);
 });

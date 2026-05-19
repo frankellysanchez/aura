@@ -5,6 +5,7 @@ import { useRouter, useSegments } from 'expo-router';
 import { useAuthSession } from '@/src/lib/auth';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { useProfile } from '@/src/features/profile/useProfile';
+import { CURRENT_CONSENT_VERSION } from '@/src/lib/consent';
 
 /**
  * Route guard that watches the auth session + profile and redirects:
@@ -39,6 +40,7 @@ const AUTH_ONLY = new Set<string>([
   'check-email',
   'verify-email',
   'reset-password',
+  'consent',
 ]);
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -62,6 +64,16 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     // Signed in — wait for the profile to load so we can check onboarding.
     if (profileLoading) return;
 
+    const needsConsent =
+      profile &&
+      (!profile.consent_accepted_at ||
+        profile.consent_version !== CURRENT_CONSENT_VERSION);
+
+    if (needsConsent) {
+      if (top !== 'consent') router.replace('/consent');
+      return;
+    }
+
     const needsOnboarding = profile && !profile.onboarding_completed;
 
     if (needsOnboarding) {
@@ -69,7 +81,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (AUTH_ONLY.has(top) || top === 'quiz') {
+    if (AUTH_ONLY.has(top) || top === 'quiz' || top === 'consent') {
       router.replace('/(tabs)');
     }
   }, [session, loading, profile, profileLoading, segments, router]);

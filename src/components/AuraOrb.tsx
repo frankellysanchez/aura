@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import {
   BlurMask,
@@ -9,7 +9,7 @@ import {
   vec,
   useClock,
 } from '@shopify/react-native-skia';
-import { useDerivedValue } from 'react-native-reanimated';
+import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 type Props = {
   size?: number;
@@ -48,6 +48,44 @@ const TONES = {
     accentCool: ['rgba(255,240,220,0.55)', 'rgba(255,240,220,0.2)'] as const,
   },
 } as const;
+
+function OrbitingParticle({
+  index,
+  tick,
+  size,
+  cx,
+  cy,
+  radius,
+  color,
+}: {
+  index: number;
+  tick: SharedValue<number>;
+  size: number;
+  cx: number;
+  cy: number;
+  radius: number;
+  color: string;
+}) {
+  const cxP = useDerivedValue(() => {
+    const angle = (tick.value * 0.3 + (index * Math.PI) / 2) % (Math.PI * 2);
+    const r = size * 0.68 + Math.sin(tick.value * 0.5 + index) * 8;
+    return cx + Math.cos(angle) * r;
+  });
+  const cyP = useDerivedValue(() => {
+    const angle = (tick.value * 0.3 + (index * Math.PI) / 2) % (Math.PI * 2);
+    const r = size * 0.68 + Math.sin(tick.value * 0.5 + index) * 8;
+    return cy + Math.sin(angle) * r;
+  });
+  // Keep a gentle pulse but never fade below 0.55; lower valleys make the
+  // particles disappear on the muted lavender base.
+  const op = useDerivedValue(() => 0.75 + 0.2 * Math.sin(tick.value + index));
+
+  return (
+    <Circle cx={cxP} cy={cyP} r={radius} color={color} opacity={op}>
+      <BlurMask blur={2} style="solid" />
+    </Circle>
+  );
+}
 
 /**
  * Aura orb — matte pastel sphere.
@@ -106,24 +144,6 @@ export function AuraOrb({
     'rgba(210,185,255,0.85)',  // lilac — more saturated, reads against the purple base
     'rgba(175,245,205,0.85)',  // mint — stronger so it doesn't wash out
   ];
-  const particles = useMemo(() => [0, 1, 2, 3], []);
-  const particleData = particles.map((i) => {
-    const cxP = useDerivedValue(() => {
-      const angle = (tick.value * 0.3 + (i * Math.PI) / 2) % (Math.PI * 2);
-      const r = size * 0.68 + Math.sin(tick.value * 0.5 + i) * 8;
-      return cx + Math.cos(angle) * r;
-    });
-    const cyP = useDerivedValue(() => {
-      const angle = (tick.value * 0.3 + (i * Math.PI) / 2) % (Math.PI * 2);
-      const r = size * 0.68 + Math.sin(tick.value * 0.5 + i) * 8;
-      return cy + Math.sin(angle) * r;
-    });
-    // Keep a gentle pulse but never fade below 0.55 — before the valley
-    // dipped to ~0.25 and made them disappear half the cycle.
-    const op = useDerivedValue(() => 0.75 + 0.2 * Math.sin(tick.value + i));
-    return { cxP, cyP, op, color: particleColors[i] };
-  });
-
   return (
     <View
       style={{
@@ -240,17 +260,17 @@ export function AuraOrb({
 
         {/* 7. Orbiting particles — full variant only */}
         {!compact && <Group>
-          {particleData.map((p, i) => (
-            <Circle
+          {particleColors.map((color, i) => (
+            <OrbitingParticle
               key={i}
-              cx={p.cxP}
-              cy={p.cyP}
-              r={particleRadius}
-              color={p.color}
-              opacity={p.op}
-            >
-              <BlurMask blur={2} style="solid" />
-            </Circle>
+              index={i}
+              tick={tick}
+              size={size}
+              cx={cx}
+              cy={cy}
+              radius={particleRadius}
+              color={color}
+            />
           ))}
         </Group>}
       </Canvas>

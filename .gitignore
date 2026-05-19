@@ -33,6 +33,17 @@ yarn-error.*
 # local env files
 .env*.local
 
+# MCP config (contiene secrets)
+.mcp.json
+
+# store / submit credentials
+play-service-account*.json
+google-service-account*.json
+*-service-account.json
+
+# Supabase CLI local metadata
+supabase/.temp/
+
 # typescript
 *.tsbuildinfo
 

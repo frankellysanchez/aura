@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import * as Linking from 'expo-linking';
 import { supabase } from '@/src/lib/supabase';
 import { authErrorMessage } from './errors';
 
@@ -10,7 +11,8 @@ export function useForgotPassword() {
     setLoading(true);
     setError(null);
     const { error: err } = await supabase.auth.resetPasswordForEmail(
-      email.trim().toLowerCase()
+      email.trim().toLowerCase(),
+      { redirectTo: Linking.createURL('/reset-password') }
     );
     setLoading(false);
     if (err) {

@@ -23,6 +23,7 @@ import {
 import { ThemeProvider, useTheme } from '@/src/theme/ThemeContext';
 import { queryClient } from '@/src/lib/queryClient';
 import { AuthGate } from '@/src/components/AuthGate';
+import { useAuthDeepLink } from '@/src/features/auth/useAuthDeepLink';
 import { initSentry, Sentry } from '@/src/lib/sentry';
 
 export const unstable_settings = {
@@ -33,6 +34,7 @@ export const unstable_settings = {
 initSentry();
 
 function RootLayoutInner() {
+  useAuthDeepLink();
   const [fontsLoaded] = useFonts({
     Fraunces_400Regular_Italic,
     Fraunces_500Medium_Italic,
@@ -72,6 +74,7 @@ function ThemedShell() {
         <Stack.Screen name="check-email" />
         <Stack.Screen name="verify-email" />
         <Stack.Screen name="reset-password" />
+        <Stack.Screen name="consent" />
         <Stack.Screen name="quiz" />
         <Stack.Screen name="mood" />
         <Stack.Screen name="journal" />

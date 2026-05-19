@@ -19,15 +19,33 @@ const MOOD_LOOKBACK_DAYS = 14;
 const RATE_WINDOW_SECONDS = 60;
 const RATE_MAX_REQUESTS = 5;
 const RATE_ENDPOINT = 'suggestion';
+const FREE_MONTHLY_QUOTA = 30;
 
 // Slugs must match app/(tabs)/practice.tsx and app/exercise/[id].tsx.
-const EXERCISES = [
+// `plus: true` exercises are filtered out for free users so we never
+// suggest something they'd hit a paywall on.
+type ExerciseRef = {
+  slug: string;
+  title: string;
+  cat: string;
+  mins: number;
+  plus?: boolean;
+};
+const EXERCISES: ExerciseRef[] = [
+  // Free
   { slug: '4-7-8', title: 'Respiración 4-7-8', cat: 'Respiración · Ansiedad', mins: 5 },
   { slug: 'body-scan', title: 'Body Scan', cat: 'Meditación · Presencia', mins: 12 },
   { slug: 'gratitude', title: 'Gratitud diaria', cat: 'Journaling', mins: 8 },
   { slug: 'cbt-thoughts', title: 'Pensamientos negativos', cat: 'CBT · Reestructuración', mins: 15 },
   { slug: 'sleep-relax', title: 'Relajación para dormir', cat: 'Sueño · Descanso', mins: 18 },
   { slug: '5-4-3-2-1', title: 'Anclaje 5-4-3-2-1', cat: 'Ansiedad · Presente', mins: 4 },
+  { slug: 'safe-place', title: 'Lugar seguro', cat: 'Visualización · Calma', mins: 10 },
+  { slug: 'rain-emotions', title: 'RAIN — emociones difíciles', cat: 'CBT · Aceptación', mins: 10 },
+  // Plus
+  { slug: 'coherence', title: 'Coherencia cardíaca', cat: 'Respiración · Avanzada', mins: 15, plus: true },
+  { slug: 'self-compassion', title: 'Compasión hacia ti', cat: 'Meditación · Compasión', mins: 18, plus: true },
+  { slug: 'socratic', title: 'Diálogo socrático', cat: 'CBT · Avanzado', mins: 20, plus: true },
+  { slug: 'best-self', title: 'Mejor versión de ti', cat: 'Visualización · Identidad', mins: 15, plus: true },
 ];
 
 function corsHeaders(origin?: string) {
@@ -69,12 +87,53 @@ serve(async (req: Request) => {
   if (authErr || !authData?.user) return json({ error: 'invalid_token' }, 401, origin);
   const user = authData.user;
 
+  const periodStart = new Date(
+    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+  )
+    .toISOString()
+    .slice(0, 10);
+
+  const { data: planRow } = await admin
+    .schema('miterapia')
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .maybeSingle();
+  const isPlus = planRow?.plan === 'plus' || planRow?.plan === 'pro';
+
+  if (!isPlus) {
+    const { data: usage } = await admin
+      .schema('miterapia')
+      .from('aura_usage_monthly')
+      .select('request_count')
+      .eq('user_id', user.id)
+      .eq('endpoint', RATE_ENDPOINT)
+      .eq('period_start', periodStart)
+      .maybeSingle();
+
+    const used = usage?.request_count ?? 0;
+    if (used >= FREE_MONTHLY_QUOTA) {
+      return json(
+        {
+          slug: '4-7-8',
+          title: 'RespiraciÃ³n 4-7-8',
+          category: 'RespiraciÃ³n Â· Ansiedad',
+          minutes: 5,
+          reason: 'Una sugerencia simple mientras se renueva tu cuota mensual.',
+          quotaExceeded: true,
+        },
+        200,
+        origin
+      );
+    }
+  }
+
   // --- Rate limit -------------------------------------------------------
   {
     const { data: rl } = await admin
       .schema('miterapia')
       .from('aura_rate_limits')
-      .select('*')
+      .select('request_count, window_start')
       .eq('user_id', user.id)
       .eq('endpoint', RATE_ENDPOINT)
       .maybeSingle();
@@ -181,12 +240,15 @@ serve(async (req: Request) => {
     }).format(new Date())
   );
 
+  // Free users only see free exercises. Plus users see everything.
+  const availableExercises = isPlus ? EXERCISES : EXERCISES.filter((e) => !e.plus);
+
   const prompt = `Eres Aura, acompañante conversacional de la app MiTerapia.
 Recomienda UN ejercicio para la pantalla de inicio en base a los datos
 de la persona.
 
 Ejercicios disponibles (usa el slug exacto):
-${EXERCISES.map((e) => `- ${e.slug}: ${e.title} (${e.cat}, ${e.mins} min)`).join('\n')}
+${availableExercises.map((e) => `- ${e.slug}: ${e.title} (${e.cat}, ${e.mins} min)`).join('\n')}
 
 Datos del usuario (últimos 14 días):
 - Mood promedio: ${avgMood > 0 ? avgMood.toFixed(1) + '/5' : 'sin datos'}
@@ -254,13 +316,19 @@ Responde SOLO con un objeto JSON válido, sin markdown, sin texto extra:
     parsed = {};
   }
 
-  const validSlugs = new Set(EXERCISES.map((e) => e.slug));
+  const validSlugs = new Set(availableExercises.map((e) => e.slug));
   const slug =
     parsed.slug && validSlugs.has(parsed.slug) ? parsed.slug : '4-7-8';
-  const match = EXERCISES.find((e) => e.slug === slug)!;
+  const match = availableExercises.find((e) => e.slug === slug) ?? EXERCISES[0];
   const reason =
     (parsed.reason && parsed.reason.slice(0, 120)) ??
     'Algo suave para este momento.';
+
+  await admin.rpc('miterapia_bump_usage_monthly', {
+    p_user_id: user.id,
+    p_endpoint: RATE_ENDPOINT,
+    p_period_start: periodStart,
+  });
 
   return json(
     {

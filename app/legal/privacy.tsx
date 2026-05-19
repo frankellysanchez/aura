@@ -53,11 +53,50 @@ export default function PrivacyScreen() {
 
         <H1 t={t}>Cómo protegemos tus datos</H1>
         <P t={t}>
-          Todo viaja por HTTPS cifrado. En servidor usamos Supabase con
-          políticas Row-Level Security: un usuario solo puede leer y escribir
-          sus propias filas. Tus mensajes a Aura se procesan con la API de
-          Anthropic para generar respuestas; no se guardan fuera de nuestra
-          base de datos ni se comparten con terceros para entrenamiento.
+          Todo viaja por HTTPS cifrado (TLS 1.2+). En servidor usamos Supabase
+          con cifrado en reposo y políticas Row-Level Security: un usuario
+          solo puede leer y escribir sus propias filas.
+        </P>
+
+        <H1 t={t}>Sub-procesadores</H1>
+        <P t={t}>
+          Para que Aura responda, necesitamos compartir el contenido de tus
+          mensajes con proveedores de infraestructura que actúan como
+          sub-procesadores bajo nuestro control:{'\n'}
+          {'\n'}
+          • <Text style={{ fontFamily: fontFamily.sansSemiBold }}>Anthropic</Text>{' '}
+          (EE.UU.) — API de Claude. Procesa el contenido de tus mensajes para
+          generar las respuestas de Aura. Anthropic no usa tus datos para
+          entrenar modelos según su política de API.{'\n'}
+          • <Text style={{ fontFamily: fontFamily.sansSemiBold }}>Supabase</Text>{' '}
+          — base de datos y autenticación.{'\n'}
+          • <Text style={{ fontFamily: fontFamily.sansSemiBold }}>Sentry</Text>{' '}
+          — reporte de errores técnicos (no incluye contenido personal).{'\n'}
+          • <Text style={{ fontFamily: fontFamily.sansSemiBold }}>Apple / Google / RevenueCat</Text>{' '}
+          — procesan pagos y suscripciones.{'\n'}
+          {'\n'}
+          No vendemos ni compartimos tus datos con anunciantes ni con nadie
+          fuera de esta lista.
+        </P>
+
+        <H1 t={t}>Base legal del procesamiento</H1>
+        <P t={t}>
+          Procesamos tus datos sobre la base de tu{' '}
+          <Text style={{ fontFamily: fontFamily.sansSemiBold }}>consentimiento explícito</Text>,
+          que registras al aceptar esta política antes de usar Aura por
+          primera vez. Puedes retirar el consentimiento en cualquier momento
+          eliminando tu cuenta desde Configuración → Eliminar cuenta, lo cual
+          borra todo tu contenido de forma irreversible.
+        </P>
+
+        <H1 t={t}>Dónde viven tus datos</H1>
+        <P t={t}>
+          Tu cuenta y tu contenido se almacenan en la infraestructura de
+          Supabase alojada en EE.UU. El contenido de los mensajes enviados a
+          Aura se procesa temporalmente en los servidores de Anthropic
+          (EE.UU.) para generar respuestas. Si resides en la Unión Europea,
+          esta transferencia internacional se ampara en las Cláusulas
+          Contractuales Tipo (SCC) aprobadas por la Comisión Europea.
         </P>
 
         <H1 t={t}>Tus derechos</H1>
@@ -68,7 +107,7 @@ export default function PrivacyScreen() {
           todos los datos asociados. Es irreversible.{'\n'}
           • Portabilidad: el JSON exportado cumple GDPR/CCPA y puedes usarlo
           con cualquier otra herramienta.{'\n'}
-          • Contacto: soporte@miterapia.ai para cualquier solicitud.
+          • Contacto: soporte@miterapia.me para cualquier solicitud.
         </P>
 
         <H1 t={t}>Menores</H1>
@@ -107,7 +146,7 @@ function Updated({ t }: { t: ReturnType<typeof useTheme>['t'] }) {
         marginBottom: 18,
       }}
     >
-      Última actualización · abril 2026
+      Última actualización · 19 de abril 2026
     </Text>
   );
 }

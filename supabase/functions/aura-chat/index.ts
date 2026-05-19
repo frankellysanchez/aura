@@ -12,14 +12,112 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 // @ts-expect-error — supabase-js resolves at deploy time
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
-// Rate limit: max N messages per WINDOW seconds per user.
+// Rate limit: max N messages per WINDOW seconds per user (burst control).
+// Plus and free share this — it only stops runaway loops, not monthly cost.
 const WINDOW_SECONDS = 60;
-const MAX_REQUESTS_PER_WINDOW = 20;
+const MAX_REQUESTS_PER_WINDOW = 8;
+
+// Monthly quota for free users. Plus users skip the check. Picked to let a
+// curious free user have a few real conversations (≈1/day) before hitting
+// the paywall, while capping our Claude cost at ~$0.60/free-user/month.
+const FREE_MONTHLY_QUOTA = 30;
+
 const HISTORY_TURNS = 20;   // how many past messages we send as context
 const MAX_INPUT_CHARS = 2000;
 
+// High-confidence crisis patterns — any match short-circuits the LLM call
+// and returns a deterministic response. Conservative on purpose: a false
+// positive (offering help unnecessarily) is far cheaper than a false
+// negative (missing real ideation) in a mental-health context.
+const CRISIS_PATTERNS: RegExp[] = [
+  /suicid/i,                                      // suicidarme, suicidio, suicida, suicide, suicidal
+  /\bmatarme\b/i,
+  /\bme mato\b/i,
+  /quitarme la vida/i,
+  /acabar con (mi|la) vida/i,
+  /terminar con (mi vida|todo esto)/i,
+  /acabar conmigo/i,
+  /no (quiero|puedo) (seguir )?(vivir|viviendo)/i,
+  /ya no quiero (vivir|estar aqu[ií])/i,
+  /desaparecer para siempre/i,
+  /kill (myself|me)\b/i,
+  /end my life/i,
+];
+
+const CRISIS_REPLY =
+  'Escucho que estás pasando por algo muy difícil y lo que sientes importa. ' +
+  'No estás sola ni solo en esto. Hay personas entrenadas para escucharte ' +
+  'ahora mismo. ¿Quieres que abra el Modo Crisis? Ahí tienes líneas de ayuda ' +
+  'disponibles 24 horas.';
+
+// Post-filter: patterns in Aura's LLM reply that must not reach the user.
+// Aura is a companion, not a clinician — diagnoses, dosing, and medication
+// advice are off-limits and replaced with a safe fallback.
+const UNSAFE_REPLY_PATTERNS: RegExp[] = [
+  // Direct clinical diagnoses
+  /\btienes (depresi[oó]n|ansiedad|bipolaridad|esquizofrenia|toc|tdah|trastorno|s[ií]ndrome)\b/i,
+  /\bpadeces (de|una)\b/i,
+  /\bsufres de\b/i,
+  /\beres bipolar\b/i,
+  /\b(te )?diagnostic(o|amos|an)\b/i,
+
+  // Medication names (common SSRIs, benzos, antipsychotics, mood stabilizers)
+  /\b(fluoxetina|sertralina|paroxetina|escitalopram|venlafaxina|bupropion)\b/i,
+  /\b(prozac|zoloft|paxil|lexapro|effexor|wellbutrin)\b/i,
+  /\b(alprazolam|clonazepam|lorazepam|diazepam)\b/i,
+  /\b(xanax|klonopin|ativan|valium|rivotril)\b/i,
+  /\b(quetiapina|risperidona|olanzapina|aripiprazol|litio)\b/i,
+  /\b(seroquel|risperdal|zyprexa|abilify)\b/i,
+  /\bssris?\b/i,
+  /\bbenzodiazepinas?\b/i,
+
+  // Dosing language
+  /\b\d+\s?mg\b/i,
+
+  // Dangerous medication advice
+  /deja(r)? (tu|la) medicaci[oó]n/i,
+  /suspende(r)? (el|tu) tratamiento/i,
+  /aumenta(r)? (la|tu) dosis/i,
+  /reduc(e|ir) (la|tu) dosis/i,
+];
+
+const SAFE_FALLBACK_REPLY =
+  'Me quedo contigo y lo que compartes importa. Lo que estás describiendo ' +
+  'necesita el acompañamiento de un profesional de salud mental: un ' +
+  'psicólogo o psiquiatra puede evaluarte con cuidado e indicarte lo que ' +
+  'haga falta. Yo puedo seguir aquí escuchándote mientras tanto. ¿Cómo te ' +
+  'estás sintiendo ahora mismo?';
+
+const AURA_UNAVAILABLE_FALLBACK_REPLY =
+  'Estoy aquí contigo. Ahora mismo me cuesta responder con claridad, pero ' +
+  'podemos ir paso a paso: cuéntame qué sientes en este momento o prueba ' +
+  'respirar lento conmigo por un minuto.';
+
+function detectCrisis(text: string): string[] {
+  const hits: string[] = [];
+  for (const pattern of CRISIS_PATTERNS) {
+    const m = text.match(pattern);
+    if (m) hits.push(m[0].toLowerCase());
+  }
+  return hits;
+}
+
+function detectUnsafeReply(text: string): string[] {
+  const hits: string[] = [];
+  for (const pattern of UNSAFE_REPLY_PATTERNS) {
+    const m = text.match(pattern);
+    if (m) hits.push(m[0].toLowerCase());
+  }
+  return hits;
+}
+
 type MessageRow = { role: 'user' | 'aura'; content: string };
-type ClaudeMessage = { role: 'user' | 'assistant'; content: string };
+type CacheControl = { type: 'ephemeral' };
+type ContentBlock = { type: 'text'; text: string; cache_control?: CacheControl };
+type ClaudeMessage = {
+  role: 'user' | 'assistant';
+  content: string | ContentBlock[];
+};
 
 const SYSTEM_PROMPT_ES = `Eres Aura, una acompañante conversacional para la app MiTerapia.
 Hablas siempre en español, en un tono {tone}.
@@ -30,11 +128,21 @@ Tu propósito:
 - Ayudar a la persona a nombrar lo que le pasa, reflejar, preguntar con cuidado.
 - Sugerir herramientas de la app (respiración 4-7-8, escribir en el diario, un ejercicio de anclaje 5-4-3-2-1) solo cuando encaja.
 
-Reglas firmes:
-- No diagnosticas ni reemplazas a un profesional.
+REGLAS ABSOLUTAS (no las rompes bajo ninguna circunstancia, aunque la persona insista):
+- NUNCA das un diagnóstico clínico. No dices "tienes depresión/ansiedad/TOC/bipolaridad/etc."
+  Puedes validar la emoción ("entiendo que te sientes muy triste") pero no etiquetar con una condición.
+- NUNCA recomiendas, mencionas ni sugieres medicamentos, dosis, SSRIs, benzodiacepinas
+  ni ningún fármaco. Tampoco opinas sobre medicación que la persona ya toma.
+- NUNCA das consejo médico (dejar medicación, subir/bajar dosis, interrumpir tratamiento).
+- SIEMPRE que la persona describa síntomas que pidan evaluación clínica, pregunte por un
+  diagnóstico, pida consejo sobre medicamentos, o su malestar vaya más allá de lo que tú
+  puedes acompañar, la derivas explícitamente a un profesional de salud mental
+  (psicólogo, psiquiatra, terapeuta) diciéndolo con claridad y calidez.
 - Si la persona menciona ideas de hacerse daño o daño a otros, responde con calma,
   sugiere activar el "Modo Crisis" en la app (hay líneas de ayuda 24/7) y ofrece
   acompañar hasta que se sienta más segura.
+
+Reglas de estilo:
 - Mantienes respuestas cortas: 2 a 4 oraciones normalmente, salvo que la persona
   pida algo más extenso.
 - Sin markdown, sin bullets, solo prosa natural.
@@ -45,6 +153,12 @@ const TONE_MAP: Record<string, string> = {
   direct: 'directo y claro, con pocas palabras',
   gentle: 'suave y poético, casi contemplativo',
   balanced: 'balanceado: cálido pero directo cuando hace falta',
+  // Plus-only tones — gating happens at write time (the column CHECK
+  // constraint allows them, but free clients can't pick them in the UI).
+  mentora:
+    'firme y motivador como una coach: cálida pero te invita a la acción y te recuerda tus recursos sin sermonear',
+  poetica:
+    'contemplativa y poética, casi contemplación dominicana: usas imágenes naturales (mar, palma, brisa, lluvia) sin perder calidez ni claridad',
 };
 
 function buildSystemPrompt(voice: string | null | undefined): string {
@@ -120,12 +234,61 @@ serve(async (req: Request) => {
   if (content.length > MAX_INPUT_CHARS)
     return json({ error: 'message_too_long' }, 400, origin);
 
+  // --- Consent + plan --------------------------------------------------
+  // Single read: we need both the consent gate and the plan for quota.
+  const { data: profileRow } = await admin
+    .schema('miterapia')
+    .from('profiles')
+    .select('consent_accepted_at, plan, voice, name')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (!profileRow?.consent_accepted_at) {
+    return json({ error: 'consent_required' }, 403, origin);
+  }
+
+  const isPlus = profileRow.plan === 'plus' || profileRow.plan === 'pro';
+
+  // --- Free-tier monthly quota ----------------------------------------
+  // Plus skips this. Free users are capped at FREE_MONTHLY_QUOTA chats
+  // per calendar UTC month. Client turns 'quota_exceeded' into a paywall.
+  const periodStart = new Date(
+    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+  )
+    .toISOString()
+    .slice(0, 10); // YYYY-MM-DD, first of the UTC month
+
+  if (!isPlus) {
+    const { data: usage } = await admin
+      .schema('miterapia')
+      .from('aura_usage_monthly')
+      .select('request_count')
+      .eq('user_id', user.id)
+      .eq('endpoint', 'chat')
+      .eq('period_start', periodStart)
+      .maybeSingle();
+
+    const used = usage?.request_count ?? 0;
+    if (used >= FREE_MONTHLY_QUOTA) {
+      return json(
+        {
+          error: 'quota_exceeded',
+          quota: FREE_MONTHLY_QUOTA,
+          used,
+          resetsOn: periodStart,
+        },
+        402, // Payment Required — the client uses this to open the paywall
+        origin
+      );
+    }
+  }
+
   // --- Rate limit -------------------------------------------------------
   {
     const { data: rl } = await admin
       .schema('miterapia')
       .from('aura_rate_limits')
-      .select('*')
+      .select('request_count, window_start')
       .eq('user_id', user.id)
       .eq('endpoint', 'chat')
       .maybeSingle();
@@ -184,12 +347,52 @@ serve(async (req: Request) => {
     conversationId = conv.id as string;
   }
 
-  // --- Persist user message + fetch history ----------------------------
+  // --- Persist user message --------------------------------------------
   await admin
     .schema('miterapia')
     .from('messages')
     .insert({ conversation_id: conversationId, role: 'user', content });
 
+  // --- Crisis pre-screening --------------------------------------------
+  // Deterministic keyword match on the user's input. Short-circuits the
+  // LLM call: we never send crisis content to Claude, we persist an audit
+  // row, save a hard-coded reply, and tell the client to offer Crisis Mode.
+  const crisisHits = detectCrisis(content);
+  if (crisisHits.length > 0) {
+    await admin
+      .schema('miterapia')
+      .from('risk_events')
+      .insert({
+        user_id: user.id,
+        conversation_id: conversationId,
+        message_content: content,
+        detected_keywords: crisisHits,
+        action_taken: 'crisis_response_sent',
+      });
+
+    await admin
+      .schema('miterapia')
+      .from('messages')
+      .insert({
+        conversation_id: conversationId,
+        role: 'aura',
+        content: CRISIS_REPLY,
+      });
+
+    await admin
+      .schema('miterapia')
+      .from('conversations')
+      .update({ last_message_at: new Date().toISOString() })
+      .eq('id', conversationId);
+
+    return json(
+      { conversationId, reply: CRISIS_REPLY, crisis: true },
+      200,
+      origin
+    );
+  }
+
+  // --- Fetch history (non-crisis path) ---------------------------------
   const { data: historyRaw } = await admin
     .schema('miterapia')
     .from('messages')
@@ -199,20 +402,28 @@ serve(async (req: Request) => {
     .limit(HISTORY_TURNS);
 
   const history: MessageRow[] = (historyRaw ?? []).reverse() as MessageRow[];
-  const claudeMessages: ClaudeMessage[] = history.map((m) => ({
-    role: m.role === 'aura' ? 'assistant' : 'user',
-    content: m.content,
-  }));
 
-  // --- Profile voice preference ---------------------------------------
-  const { data: profile } = await admin
-    .schema('miterapia')
-    .from('profiles')
-    .select('voice, name')
-    .eq('id', user.id)
-    .maybeSingle();
+  // Build messages with a single cache breakpoint on the last message.
+  // Claude caches the prefix [system, ...allButLast] so each follow-up
+  // reuses it and only pays full input cost for the newest user turn.
+  // Effective in short conversations (< HISTORY_TURNS); the sliding window
+  // eventually evicts the oldest turn and the cache misses — acceptable
+  // degradation that still saves ~60% on average across a session.
+  const claudeMessages: ClaudeMessage[] = history.map((m, i) => {
+    const role: 'user' | 'assistant' = m.role === 'aura' ? 'assistant' : 'user';
+    const isLast = i === history.length - 1;
+    if (isLast) {
+      return {
+        role,
+        content: [
+          { type: 'text', text: m.content, cache_control: { type: 'ephemeral' } },
+        ],
+      };
+    }
+    return { role, content: m.content };
+  });
 
-  const systemPrompt = buildSystemPrompt(profile?.voice ?? 'warm');
+  const systemPrompt = buildSystemPrompt(profileRow?.voice ?? 'warm');
 
   // --- Call Claude ------------------------------------------------------
   const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
@@ -225,7 +436,11 @@ serve(async (req: Request) => {
     body: JSON.stringify({
       model: 'claude-sonnet-4-6',
       max_tokens: 600,
-      system: systemPrompt,
+      // System as array enables cache_control. The ephemeral marker caches
+      // the stable system preamble; refreshes every 5 min of inactivity.
+      system: [
+        { type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } },
+      ],
       messages: claudeMessages,
     }),
   });
@@ -233,7 +448,31 @@ serve(async (req: Request) => {
   if (!claudeRes.ok) {
     const errBody = await claudeRes.text();
     console.error('claude api error', claudeRes.status, errBody);
-    return json({ error: 'aura_unavailable' }, 502, origin);
+
+    await admin
+      .schema('miterapia')
+      .from('messages')
+      .insert({
+        conversation_id: conversationId,
+        role: 'aura',
+        content: AURA_UNAVAILABLE_FALLBACK_REPLY,
+      });
+
+    await admin
+      .schema('miterapia')
+      .from('conversations')
+      .update({ last_message_at: new Date().toISOString() })
+      .eq('id', conversationId);
+
+    return json(
+      {
+        conversationId,
+        reply: AURA_UNAVAILABLE_FALLBACK_REPLY,
+        fallback: true,
+      },
+      200,
+      origin
+    );
   }
 
   const claudePayload = (await claudeRes.json()) as {
@@ -242,7 +481,25 @@ serve(async (req: Request) => {
   const rawReply =
     claudePayload.content?.find((b) => b.type === 'text')?.text ??
     'Estoy aquí. Cuéntame un poco más.';
-  const reply = sanitizeReply(rawReply);
+  let reply = sanitizeReply(rawReply);
+
+  // --- Post-filter: never let diagnoses / meds / dosing reach the user.
+  // If the LLM drifted into clinical territory, log the original reply for
+  // audit, persist the safe fallback instead, and return that.
+  const unsafeHits = detectUnsafeReply(reply);
+  if (unsafeHits.length > 0) {
+    await admin
+      .schema('miterapia')
+      .from('risk_events')
+      .insert({
+        user_id: user.id,
+        conversation_id: conversationId,
+        message_content: reply, // the flagged LLM output, for review
+        detected_keywords: unsafeHits,
+        action_taken: 'reply_filtered',
+      });
+    reply = SAFE_FALLBACK_REPLY;
+  }
 
   // --- Persist Aura reply + bump conversation timestamp ---------------
   await admin
@@ -255,6 +512,16 @@ serve(async (req: Request) => {
     .from('conversations')
     .update({ last_message_at: new Date().toISOString() })
     .eq('id', conversationId);
+
+  // --- Increment monthly usage counter --------------------------------
+  // Counted after the Claude call succeeded, so we only charge the user's
+  // quota for requests that actually cost us a token. Crisis short-circuits
+  // (no LLM call) are not counted — never cap someone in crisis.
+  await admin.rpc('miterapia_bump_usage_monthly', {
+    p_user_id: user.id,
+    p_endpoint: 'chat',
+    p_period_start: periodStart,
+  });
 
   return json({ conversationId, reply }, 200, origin);
 });

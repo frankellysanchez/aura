@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -17,14 +18,18 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
+import * as ExpoLinking from 'expo-linking';
 
 import { useTheme, type ThemeMode } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { supabase } from '@/src/lib/supabase';
+import { useCurrentUser } from '@/src/lib/auth';
 import { useSignOut } from '@/src/features/auth/useSignOut';
 import { useDeleteAccount } from '@/src/features/auth/useDeleteAccount';
 import { useProfile } from '@/src/features/profile/useProfile';
 import { useUpdateProfile } from '@/src/features/profile/useUpdateProfile';
 import { useExportData } from '@/src/features/profile/useExportData';
+import type { Voice } from '@/src/data/database.types';
 import {
   cancelDailyReminder,
   requestNotificationPermission,
@@ -32,41 +37,6 @@ import {
 } from '@/src/lib/notifications';
 import { setNarrationEnabled, speak } from '@/src/lib/speech';
 import { StateScreen } from '@/src/components/states/StateScreen';
-
-/**
- * Item-level mock handlers. Each shows a short toast-style Alert so the tap
- * has feedback while the backend isn't wired yet.
- */
-const MOCK_MESSAGES: Record<string, { title: string; body: string }> = {
-  email: {
-    title: 'Correo electrónico',
-    body: 'Pronto podrás cambiar tu correo desde aquí. Por ahora usa tu email original para iniciar sesión.',
-  },
-  pw: {
-    title: 'Cambiar contraseña',
-    body: 'Te enviaremos un enlace seguro a tu correo para que crees una nueva contraseña.',
-  },
-  data: {
-    title: 'Datos y privacidad',
-    body: 'MiTerapia cifra tus datos en tránsito y los almacena en servidores privados. Tú decides qué se comparte y con quién.',
-  },
-  lang: {
-    title: 'Idioma',
-    body: 'Muy pronto podrás elegir entre Español, English y Português.',
-  },
-  voice: {
-    title: 'Voz de Aura',
-    body: 'Cálida · Directa · Suave · Mezcla. Por ahora, Aura se expresa en tono cálido.',
-  },
-  help: {
-    title: 'Centro de ayuda',
-    body: 'Se abrirá help.miterapia.ai en tu navegador cuando conectemos los links reales.',
-  },
-  feedback: {
-    title: 'Enviar comentarios',
-    body: 'Aura lee cada comentario. Gracias por ayudarnos a crecer.',
-  },
-};
 
 type Item = {
   id: string;
@@ -82,8 +52,7 @@ const GROUPS: Group[] = [
   {
     title: 'Cuenta',
     items: [
-      { id: 'profile', label: 'Editar perfil', sub: 'María, 28 años', icon: '👤' },
-      { id: 'email', label: 'Correo electrónico', sub: 'maria@email.com', icon: '✉' },
+      { id: 'profile', label: 'Editar perfil', sub: 'Nombre y bio', icon: '👤' },
       { id: 'pw', label: 'Cambiar contraseña', icon: '🔒' },
     ],
   },
@@ -91,15 +60,12 @@ const GROUPS: Group[] = [
     title: 'Notificaciones',
     items: [
       { id: 'daily', label: 'Recordatorio diario', toggle: true, initialOn: false, icon: '🔔' },
-      { id: 'aura', label: 'Mensajes de Aura', toggle: true, initialOn: true, icon: '💬' },
-      { id: 'weekly', label: 'Resumen semanal', sub: 'Domingos', toggle: true, initialOn: false, icon: '📊' },
       { id: 'narration', label: 'Narración por voz', sub: 'Aura lee los ejercicios en voz alta', toggle: true, initialOn: true, icon: '🎙' },
     ],
   },
   {
     title: 'Privacidad',
     items: [
-      { id: 'biom', label: 'Bloqueo con Face ID', toggle: true, initialOn: true, icon: '🛡' },
       { id: 'data', label: 'Datos y privacidad', icon: '🔐' },
       { id: 'export', label: 'Exportar mis datos', sub: 'Descarga un .json con todo tu contenido', icon: '⤓' },
     ],
@@ -107,9 +73,8 @@ const GROUPS: Group[] = [
   {
     title: 'Preferencias',
     items: [
-      { id: 'lang', label: 'Idioma', sub: 'Español', icon: '🌐' },
       { id: 'theme', label: 'Apariencia', sub: 'Sistema', icon: '☾' },
-      { id: 'voice', label: 'Voz de Aura', sub: 'Cálida', icon: '🎙' },
+      { id: 'voice', label: 'Voz de Aura', icon: '✦' },
     ],
   },
   {
@@ -129,16 +94,58 @@ const THEME_LABEL: Record<ThemeMode, string> = {
   dark: 'Oscuro',
 };
 
+type VoiceOption = {
+  key: Voice;
+  label: string;
+  emoji: string;
+  description: string;
+  plus?: boolean;
+};
+
+const VOICE_OPTIONS: VoiceOption[] = [
+  { key: 'warm',     label: 'Cálida',   emoji: '💛', description: 'Cercana, como una amiga' },
+  { key: 'direct',   label: 'Directa',  emoji: '→',  description: 'Sin rodeos, al grano' },
+  { key: 'gentle',   label: 'Suave',    emoji: '🌸', description: 'Pausada, contemplativa' },
+  { key: 'balanced', label: 'Mezcla',   emoji: '◈',  description: 'Cálida pero directa cuando hace falta' },
+  { key: 'mentora',  label: 'Mentora',  emoji: '✦',  description: 'Firme y motivadora, como una coach', plus: true },
+  { key: 'poetica',  label: 'Poética',  emoji: '❀',  description: 'Imágenes naturales, casi contemplación', plus: true },
+];
+
+const VOICE_LABEL: Record<string, string> = Object.fromEntries(
+  VOICE_OPTIONS.map((o) => [o.key, o.label])
+);
+
+const SUPPORT_EMAIL = 'soporte@miterapia.me';
+
 export default function SettingsScreen() {
   const { t, mode, setMode } = useTheme();
   const router = useRouter();
+  const user = useCurrentUser();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const { signOut } = useSignOut();
   const { data: profile } = useProfile();
   const { mutateAsync: updateProfile } = useUpdateProfile();
   const { mutateAsync: deleteAccount, isPending: deleting } = useDeleteAccount();
   const { mutateAsync: exportData, isPending: exporting } = useExportData();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const isPlus = profile?.plan === 'plus' || profile?.plan === 'pro';
+  const currentVoice: Voice = (profile?.voice as Voice) ?? 'warm';
+
+  const onSelectVoice = async (v: Voice) => {
+    const opt = VOICE_OPTIONS.find((o) => o.key === v);
+    setVoiceOpen(false);
+    if (opt?.plus && !isPlus) {
+      router.push('/paywall');
+      return;
+    }
+    if (v === currentVoice) return;
+    try {
+      await updateProfile({ voice: v });
+    } catch {
+      Alert.alert('Voz de Aura', 'No pudimos guardar tu preferencia.');
+    }
+  };
 
   const onExport = async () => {
     try {
@@ -147,6 +154,34 @@ export default function SettingsScreen() {
       const msg = err instanceof Error ? err.message : 'error';
       Alert.alert('No pudimos exportar tus datos', msg);
     }
+  };
+
+  const onResetPassword = async () => {
+    if (!user?.email) {
+      Alert.alert('Cambiar contraseña', 'No encontramos un correo asociado a esta sesión.');
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+      redirectTo: ExpoLinking.createURL('/reset-password'),
+    });
+    if (error) {
+      Alert.alert('Cambiar contraseña', 'No pudimos enviar el enlace. Intenta de nuevo.');
+      return;
+    }
+    Alert.alert(
+      'Revisa tu correo',
+      `Te enviamos un enlace seguro a ${user.email} para cambiar tu contraseña.`
+    );
+  };
+
+  const openSupportEmail = async (subject: string) => {
+    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+    const canOpen = await Linking.canOpenURL(url);
+    if (!canOpen) {
+      Alert.alert('Soporte', `Escríbenos a ${SUPPORT_EMAIL}.`);
+      return;
+    }
+    await Linking.openURL(url);
   };
 
 
@@ -209,7 +244,7 @@ export default function SettingsScreen() {
     }
     try {
       await updateProfile({ reminders_enabled: next });
-    } catch (err) {
+    } catch {
       Alert.alert('Recordatorios', 'No pudimos guardar tu preferencia.');
       if (next) await cancelDailyReminder();
     }
@@ -276,26 +311,35 @@ export default function SettingsScreen() {
                 const subOverride =
                   it.id === 'theme'
                     ? THEME_LABEL[mode]
-                    : it.id === 'daily'
-                      ? remindersOn
-                        ? `Todos los días a las ${String(reminderHour).padStart(2, '0')}:00`
-                        : 'Desactivado'
-                      : undefined;
-                const mock = MOCK_MESSAGES[it.id];
+                    : it.id === 'voice'
+                      ? VOICE_LABEL[currentVoice] ?? 'Cálida'
+                      : it.id === 'daily'
+                        ? remindersOn
+                          ? `Todos los días a las ${String(reminderHour).padStart(2, '0')}:00`
+                          : 'Desactivado'
+                        : undefined;
                 const onPress =
                   it.id === 'profile'
                     ? () => router.push('/settings/edit-profile')
-                    : it.id === 'theme'
-                      ? () => setAppearanceOpen(true)
-                      : it.id === 'export'
-                        ? onExport
-                        : it.id === 'terms'
-                          ? () => router.push('/legal/terms')
-                          : it.id === 'privacy'
+                    : it.id === 'pw'
+                      ? onResetPassword
+                      : it.id === 'theme'
+                        ? () => setAppearanceOpen(true)
+                        : it.id === 'voice'
+                          ? () => setVoiceOpen(true)
+                          : it.id === 'data'
                             ? () => router.push('/legal/privacy')
-                            : mock
-                              ? () => Alert.alert(mock.title, mock.body, [{ text: 'Ok' }])
-                              : undefined;
+                            : it.id === 'export'
+                              ? onExport
+                              : it.id === 'help'
+                                ? () => openSupportEmail('Ayuda con MiTerapia')
+                                : it.id === 'feedback'
+                                  ? () => openSupportEmail('Comentarios sobre MiTerapia')
+                                  : it.id === 'terms'
+                                    ? () => router.push('/legal/terms')
+                                    : it.id === 'privacy'
+                                      ? () => router.push('/legal/privacy')
+                                      : undefined;
                 const onToggle =
                   it.id === 'daily'
                     ? onToggleDaily
@@ -421,6 +465,14 @@ export default function SettingsScreen() {
           setAppearanceOpen(false);
         }}
         onClose={() => setAppearanceOpen(false)}
+      />
+
+      <VoiceSheet
+        visible={voiceOpen}
+        current={currentVoice}
+        isPlus={isPlus}
+        onSelect={onSelectVoice}
+        onClose={() => setVoiceOpen(false)}
       />
 
       {/* Full-screen loading ritual while the export function runs.
@@ -563,6 +615,168 @@ function DeleteAccountSheet({
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function VoiceSheet({
+  visible,
+  current,
+  isPlus,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  current: Voice;
+  isPlus: boolean;
+  onSelect: (v: Voice) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTheme();
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable
+          style={[
+            styles.sheet,
+            { backgroundColor: t.surface, borderColor: t.border },
+          ]}
+          onPress={(e) => e.stopPropagation()}
+        >
+          <View style={styles.sheetHandle} />
+          <Text
+            style={{
+              fontFamily: fontFamily.serifItalic,
+              fontSize: 22,
+              color: t.text,
+              textAlign: 'center',
+              marginBottom: 4,
+            }}
+          >
+            Voz de Aura
+          </Text>
+          <Text
+            style={{
+              fontFamily: fontFamily.sans,
+              fontSize: 13,
+              color: t.textMuted,
+              textAlign: 'center',
+              marginBottom: 18,
+            }}
+          >
+            Cómo te habla en el chat
+          </Text>
+
+          <ScrollView
+            style={{ maxHeight: 420 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {VOICE_OPTIONS.map((opt) => {
+              const on = current === opt.key;
+              const locked = !!opt.plus && !isPlus;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => onSelect(opt.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={
+                    locked
+                      ? `${opt.label} — exclusivo Plus`
+                      : `${opt.label}, ${opt.description}`
+                  }
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 14,
+                    padding: 16,
+                    borderRadius: 16,
+                    backgroundColor: on ? t.primaryTint : 'transparent',
+                    borderWidth: 1.5,
+                    borderColor: on ? t.primary : t.border,
+                    marginBottom: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      backgroundColor: t.bgSubtle,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 16, color: t.text }}>
+                      {locked ? '🔒' : opt.emoji}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text
+                        style={{
+                          fontFamily: fontFamily.sansSemiBold,
+                          fontSize: 15,
+                          color: on ? t.primary : t.text,
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                      {opt.plus && (
+                        <Text
+                          style={{
+                            fontFamily: fontFamily.mono,
+                            fontSize: 9,
+                            letterSpacing: 0.8,
+                            color: t.primary,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Plus
+                        </Text>
+                      )}
+                    </View>
+                    <Text
+                      style={{
+                        fontFamily: fontFamily.sans,
+                        fontSize: 12,
+                        color: t.textMuted,
+                        marginTop: 2,
+                      }}
+                    >
+                      {opt.description}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: 11,
+                      borderWidth: 2,
+                      borderColor: on ? t.primary : t.borderStrong,
+                      backgroundColor: on ? t.primary : 'transparent',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {on && (
+                      <View
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: '#fff',
+                        }}
+                      />
+                    )}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }

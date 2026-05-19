@@ -1,50 +1,78 @@
-# Welcome to your Expo app 👋
+# MiTerapia
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+MiTerapia is an Expo/React Native mental-wellness app for Spanish-speaking users. It includes guided emotional check-ins, journaling, exercises, progress stats, and Aura, an AI companion backed by Supabase Edge Functions.
 
-## Get started
+## Stack
 
-1. Install dependencies
+- Expo SDK 54 with Expo Router
+- React Native 0.81 / React 19
+- Supabase Auth, Postgres, RLS, and Edge Functions
+- TanStack Query for client data
+- RevenueCat for Plus subscriptions
+- Sentry for mobile crash reporting
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Local Setup
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Local environment lives in `.env.local`:
 
-## Learn more
+```bash
+EXPO_PUBLIC_SUPABASE_URL=...
+EXPO_PUBLIC_SUPABASE_ANON_KEY=...
+EXPO_PUBLIC_SENTRY_DSN=...
+EXPO_PUBLIC_REVENUECAT_IOS_KEY=...
+EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=...
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+## Validation
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Run these before handing off a build:
 
-## Join the community
+```bash
+npx tsc --noEmit
+npm run lint
+```
 
-Join our community of developers creating universal apps.
+## Supabase
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Schema and RLS migrations live in `supabase/migrations`.
+
+Edge functions:
+
+- `aura-chat`: Aura chat proxy, crisis pre-screening, safety filtering, quotas
+- `aura-insight`: progress insight generation
+- `aura-suggestion`: home exercise suggestion with monthly quota
+- `export-data`: GDPR/App Store data export
+- `delete-account`: in-app account deletion
+- `rc-webhook`: RevenueCat server-to-server plan mirror
+- `rc-sync`: client-triggered RevenueCat reconciliation
+
+Required function secrets:
+
+```bash
+ANTHROPIC_API_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+RC_WEBHOOK_SECRET=...
+REVENUECAT_REST_API_KEY=...
+```
+
+Deploy example:
+
+```bash
+npx supabase functions deploy aura-chat --project-ref vzhyjrhytositmixvqww
+npx supabase functions deploy rc-sync --project-ref vzhyjrhytositmixvqww
+```
+
+## Launch
+
+See `LAUNCH.md` for TestFlight, Google Play Internal Testing, store listing, privacy, and submit steps.
+
+Do not commit store credentials. Google Play service account JSON should stay outside this repo, currently expected at:
+
+```text
+../miterapia-secrets/play-service-account.json
+```

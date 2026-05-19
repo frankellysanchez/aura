@@ -41,23 +41,23 @@ type Feature = { path: string; label: string };
 
 const FEATURES: Feature[] = [
   {
-    label: 'Conversaciones ilimitadas con Aura',
+    label: 'Más conversaciones mensuales con Aura',
     path: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   },
   {
-    label: 'Acceso completo a 200+ ejercicios',
+    label: 'Biblioteca de ejercicios guiados',
     path: 'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4L12 14.01l-3-3',
   },
   {
-    label: 'Diario sin límite de entradas',
+    label: 'Diario personal para registrar tu proceso',
     path: 'M12 20h9 M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z',
   },
   {
-    label: 'Estadísticas avanzadas y reportes',
+    label: 'Estadísticas de progreso y patrones de bienestar',
     path: 'M3 3v18h18 M18.7 8l-5.1 5.2-2.8-2.7L7 14.3',
   },
   {
-    label: 'Aura disponible 24/7 sin esperas',
+    label: 'Acceso Plus sincronizado en tus dispositivos',
     path: 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z M12 6v6l4 2',
   },
 ];
@@ -103,13 +103,13 @@ export default function PaywallScreen() {
   const onStart = async () => {
     if (!ready) {
       Alert.alert(
-        'Compras no configuradas',
-        'Las suscripciones estarán disponibles pronto. Por ahora puedes seguir usando MiTerapia gratis.'
+        'Compras no disponibles',
+        'No pudimos cargar las compras en este entorno. Puedes seguir usando MiTerapia gratis.'
       );
       return;
     }
     if (!selectedPkg) {
-      Alert.alert('Plan no disponible', 'Este plan aún no está listo.');
+      Alert.alert('Plan no disponible', 'No pudimos cargar este plan. Intenta de nuevo más tarde.');
       return;
     }
     const ok = await purchase(selectedPkg);
@@ -134,8 +134,10 @@ export default function PaywallScreen() {
   };
 
   // Prices from RC if available; fall back to the static copy for the
-  // first-launch / dev case where RC isn't wired yet.
-  const annualPrice = annualPkg?.product.priceString ?? '$59';
+  // first-launch / dev case where RC isn't wired yet. Fallbacks must
+  // match the products configured in App Store Connect / Play Console
+  // so dev and prod tell the same story.
+  const annualPrice = annualPkg?.product.priceString ?? '$69';
   const monthlyPrice = monthlyPkg?.product.priceString ?? '$9.99';
 
   return (
@@ -194,7 +196,7 @@ export default function PaywallScreen() {
               textAlign: 'center',
             }}
           >
-            Acompañamiento{'\n'}sin límites
+            Más espacio para{'\n'}tu proceso
           </Text>
 
           <Text
@@ -208,8 +210,8 @@ export default function PaywallScreen() {
               maxWidth: 320,
             }}
           >
-            Desbloquea Aura completa, ejercicios premium y herramientas para tu
-            bienestar diario.
+            Desbloquea más conversaciones con Aura y herramientas guiadas para
+            acompañar tu bienestar diario.
           </Text>
         </View>
 
@@ -275,7 +277,7 @@ export default function PaywallScreen() {
           <PlanCard
             active={plan === 'annual'}
             onPress={() => setPlan('annual')}
-            tag="MEJOR VALOR · AHORRA 50%"
+            tag="MEJOR VALOR · AHORRA $50"
             name="Anual"
             price={annualPrice}
             suffix="/año"

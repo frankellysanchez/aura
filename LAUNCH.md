@@ -30,7 +30,7 @@ Open `eas.json` and replace the placeholders under `submit.production`:
 - `ios.appleId` — your Apple Developer account email
 - `ios.appleTeamId` — from <https://developer.apple.com/account> → Membership
 - `ios.ascAppId` — from App Store Connect after you create the app record (step 3)
-- `android.serviceAccountKeyPath` — path to a JSON key for a Google service account with "Release manager" permissions on your Play Console app. Store the JSON outside the repo and reference by path.
+- `android.serviceAccountKeyPath` — path to a JSON key for a Google service account with "Release manager" permissions on your Play Console app. Store the JSON outside the repo; the repo default is `../miterapia-secrets/play-service-account.json`.
 
 ---
 

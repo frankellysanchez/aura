@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Purchases, {
   type CustomerInfo,
   type PurchasesOffering,
@@ -12,6 +13,7 @@ import {
   restorePurchases,
 } from '@/src/lib/purchases';
 import { useCurrentUser } from '@/src/lib/auth';
+import { supabase } from '@/src/lib/supabase';
 
 export type SubscriptionState = {
   ready: boolean;
@@ -28,6 +30,7 @@ export type SubscriptionState = {
  */
 export function useSubscription() {
   const user = useCurrentUser();
+  const queryClient = useQueryClient();
   const [state, setState] = useState<SubscriptionState>({
     ready: false,
     isPremium: false,
@@ -35,6 +38,13 @@ export function useSubscription() {
     loading: false,
     error: null,
   });
+
+  const syncPlanFromRevenueCat = useCallback(async () => {
+    if (!user?.id) return;
+    const { error } = await supabase.functions.invoke('rc-sync', { body: {} });
+    if (error) throw error;
+    await queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
+  }, [queryClient, user?.id]);
 
   useEffect(() => {
     let mounted = true;
@@ -61,6 +71,7 @@ export function useSubscription() {
           loading: false,
           error: null,
         });
+        syncPlanFromRevenueCat().catch(() => {});
       } catch (err) {
         if (!mounted) return;
         setState((s) => ({
@@ -78,17 +89,19 @@ export function useSubscription() {
     Purchases.addCustomerInfoUpdateListener((info) => {
       if (!mounted) return;
       setState((s) => ({ ...s, isPremium: hasActivePlus(info) }));
+      syncPlanFromRevenueCat().catch(() => {});
     });
 
     return () => {
       mounted = false;
     };
-  }, [user?.id]);
+  }, [syncPlanFromRevenueCat, user?.id]);
 
   async function purchase(pkg: PurchasesPackage) {
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
       const { customerInfo } = await Purchases.purchasePackage(pkg);
+      syncPlanFromRevenueCat().catch(() => {});
       setState((s) => ({
         ...s,
         loading: false,
@@ -114,6 +127,7 @@ export function useSubscription() {
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
       const info = await restorePurchases();
+      syncPlanFromRevenueCat().catch(() => {});
       setState((s) => ({
         ...s,
         loading: false,

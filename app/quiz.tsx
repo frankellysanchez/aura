@@ -8,10 +8,11 @@ import { StateScreen } from '@/src/components/states/StateScreen';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
 import { useCompleteOnboarding } from '@/src/features/profile/useCompleteOnboarding';
+import { useProfile } from '@/src/features/profile/useProfile';
 import { useCurrentUser } from '@/src/lib/auth';
 import type { OnboardingData, Voice } from '@/src/data/database.types';
 
-type ChipOption = { key: string; label: string; emoji?: string };
+type ChipOption = { key: string; label: string; emoji?: string; plus?: boolean };
 type Step = {
   key: keyof OnboardingData;
   question: string[];
@@ -95,6 +96,8 @@ const STEPS: Step[] = [
       { key: 'direct', label: 'Directa y clara', emoji: '→' },
       { key: 'gentle', label: 'Suave y poética', emoji: '🌸' },
       { key: 'balanced', label: 'Una mezcla', emoji: '◈' },
+      { key: 'mentora', label: 'Mentora — firme y motivadora', emoji: '✦', plus: true },
+      { key: 'poetica', label: 'Poética — contemplativa', emoji: '❀', plus: true },
     ],
     reaction: () => 'Así lo haré. Gracias por dejarme conocerte.',
   },
@@ -112,6 +115,8 @@ export default function QuizScreen() {
   const { t, shadow } = useTheme();
   const router = useRouter();
   const user = useCurrentUser();
+  const { data: profile } = useProfile();
+  const isPlus = profile?.plan === 'plus' || profile?.plan === 'pro';
   const { mutateAsync: completeOnboarding, isPending: saving } =
     useCompleteOnboarding();
 
@@ -266,6 +271,14 @@ export default function QuizScreen() {
 
   function togglePick(key: string) {
     if (!currentStep) return;
+    const opt = currentStep.options.find((o) => o.key === key);
+    // Plus-only options send free users to the paywall instead of being
+    // selectable. Tapping back into the quiz keeps the rest of their
+    // answers intact (router.push, not replace).
+    if (opt?.plus && !isPlus) {
+      router.push('/paywall');
+      return;
+    }
     setSelected((prev) => {
       if (multi) {
         return prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
@@ -415,11 +428,15 @@ export default function QuizScreen() {
           >
             {currentStep.options.map((o) => {
               const isPicked = selected.includes(o.key);
+              const locked = !!o.plus && !isPlus;
               return (
                 <Pressable
                   key={o.key}
                   onPress={() => togglePick(o.key)}
                   accessibilityState={{ selected: isPicked }}
+                  accessibilityLabel={
+                    locked ? `${o.label} — exclusivo Plus` : o.label
+                  }
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -433,7 +450,7 @@ export default function QuizScreen() {
                   }}
                 >
                   {o.emoji && (
-                    <Text style={{ fontSize: 15 }}>{o.emoji}</Text>
+                    <Text style={{ fontSize: 15 }}>{locked ? '🔒' : o.emoji}</Text>
                   )}
                   <Text
                     style={{
@@ -444,6 +461,20 @@ export default function QuizScreen() {
                   >
                     {o.label}
                   </Text>
+                  {o.plus && (
+                    <Text
+                      style={{
+                        fontFamily: fontFamily.mono,
+                        fontSize: 9,
+                        letterSpacing: 0.6,
+                        color: isPicked ? '#fff' : t.primary,
+                        textTransform: 'uppercase',
+                        marginLeft: 2,
+                      }}
+                    >
+                      Plus
+                    </Text>
+                  )}
                 </Pressable>
               );
             })}

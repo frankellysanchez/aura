@@ -2,7 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/src/lib/supabase';
 import { useCurrentUser } from '@/src/lib/auth';
 
-type AuraResponse = { conversationId: string; reply: string };
+type AuraResponse = {
+  conversationId: string;
+  reply: string;
+  /** Present and true when the edge function's crisis pre-screener fires.
+   *  The UI should offer Crisis Mode instead of continuing the chat flow. */
+  crisis?: boolean;
+  /** Present and true when Aura returned a local fallback after provider failure. */
+  fallback?: boolean;
+};
 
 /**
  * Calls the aura-chat edge function. Supabase-js handles passing the user's
@@ -29,11 +37,21 @@ export function useSendMessageToAura() {
         }
       );
       if (error) {
-        // Attempt to surface the structured error the function returns
-        const detail =
-          (error as { context?: { body?: { error?: string } } }).context?.body
-            ?.error ?? error.message;
-        throw new Error(detail || 'aura_error');
+        // FunctionsHttpError exposes the raw fetch Response on `.context`.
+        // Read its JSON body to recover the `{ error: '<code>' }` payload so
+        // the UI can map the code to a redirect (consent, paywall) or a
+        // specific message instead of a generic network error.
+        let detail: string | undefined;
+        const ctx = (error as { context?: unknown }).context;
+        if (ctx instanceof Response) {
+          try {
+            const body = (await ctx.clone().json()) as { error?: string };
+            detail = body?.error;
+          } catch {
+            // Body wasn't JSON — fall through to error.message.
+          }
+        }
+        throw new Error(detail || error.message || 'aura_error');
       }
       if (!data) throw new Error('empty_response');
       return data;

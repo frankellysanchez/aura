@@ -37,12 +37,14 @@ type Helpline = {
 };
 
 const HELPLINES: Helpline[] = [
+  { country: 'República Dominicana', name: '911 Emergencias', num: '911', hours: '24 horas · gratuito' },
   { country: 'México', name: 'SAPTEL', num: '55 5259 8121', hours: '24 horas · gratuito' },
   { country: 'Argentina', name: 'Centro de Asistencia al Suicida', num: '135', hours: '24 horas · gratuito' },
   { country: 'Colombia', name: 'Línea 106', num: '106', hours: 'Bogotá · 24 horas' },
   { country: 'Chile', name: 'Salud Responde', num: '600 360 7777', hours: '24 horas' },
   { country: 'España', name: 'Teléfono de la Esperanza', num: '717 003 717', hours: '24 horas' },
   { country: 'Perú', name: 'Línea 113 - Salud', num: '113 opción 5', hours: '24 horas' },
+  { country: 'Estados Unidos', name: '988 Suicide & Crisis Lifeline', num: '988', hours: '24 horas · español disponible' },
 ];
 
 const GROUNDING_STEPS = [

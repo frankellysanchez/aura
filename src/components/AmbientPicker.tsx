@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
@@ -9,6 +10,7 @@ import {
   playAmbient,
   stopAmbient,
 } from '@/src/lib/ambient';
+import { useProfile } from '@/src/features/profile/useProfile';
 
 /**
  * Floating chip that lets the user start / stop an ambient loop during
@@ -17,11 +19,18 @@ import {
  */
 export function AmbientPicker() {
   const { t } = useTheme();
+  const router = useRouter();
   const [active, setActive] = useState<string | null>(getCurrentAmbientSlug());
+  const { data: profile } = useProfile();
+  const isPlus = profile?.plan === 'plus' || profile?.plan === 'pro';
 
   if (ENABLED_AMBIENT_TRACKS.length === 0) return null;
 
-  const toggle = (slug: string) => {
+  const onTrackPress = (slug: string, plus?: boolean) => {
+    if (plus && !isPlus) {
+      router.push('/paywall');
+      return;
+    }
     if (active === slug) {
       stopAmbient();
       setActive(null);
@@ -52,11 +61,16 @@ export function AmbientPicker() {
       </Text>
       {ENABLED_AMBIENT_TRACKS.map((track) => {
         const on = active === track.slug;
+        const locked = !!track.plus && !isPlus;
         return (
           <Pressable
             key={track.slug}
-            onPress={() => toggle(track.slug)}
-            accessibilityLabel={`${on ? 'Detener' : 'Activar'} sonido de ${track.label}`}
+            onPress={() => onTrackPress(track.slug, track.plus)}
+            accessibilityLabel={
+              locked
+                ? `${track.label} — exclusivo Plus`
+                : `${on ? 'Detener' : 'Activar'} sonido de ${track.label}`
+            }
             style={{
               width: 32,
               height: 32,
@@ -64,9 +78,10 @@ export function AmbientPicker() {
               backgroundColor: on ? t.primary : t.surfaceSubtle,
               alignItems: 'center',
               justifyContent: 'center',
+              opacity: locked ? 0.7 : 1,
             }}
           >
-            <Text style={{ fontSize: 15 }}>{track.emoji}</Text>
+            <Text style={{ fontSize: 15 }}>{locked ? '🔒' : track.emoji}</Text>
           </Pressable>
         );
       })}

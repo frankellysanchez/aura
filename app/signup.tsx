@@ -23,7 +23,7 @@ export default function SignUpScreen() {
 
   async function onApple() {
     const ok = await signInWithApple();
-    if (ok) router.replace('/quiz');
+    if (ok) router.replace('/consent');
   }
 
   const canSubmit =
@@ -39,8 +39,8 @@ export default function SignUpScreen() {
         params: { email: email.trim().toLowerCase() },
       });
     } else {
-      // Confirmation disabled in Supabase dashboard → straight to the quiz
-      router.replace('/quiz');
+      // Confirmation disabled in Supabase dashboard → consent gate first
+      router.replace('/consent');
     }
   }
 
@@ -53,7 +53,7 @@ export default function SignUpScreen() {
       <AuthHeader
         eyebrow="Paso 1 de 2"
         title={'Crea tu espacio\nseguro'}
-        subtitle="Sólo necesitas un email. Tu información se mantiene encriptada y privada."
+        subtitle="Sólo necesitas un email. Tu información se protege en tránsito y se mantiene privada."
       />
 
       <View style={{ gap: 12 }}>
@@ -111,7 +111,7 @@ export default function SignUpScreen() {
         <Text
           style={{ fontFamily: fontFamily.sans, fontSize: 12, color: t.textSubtle }}
         >
-          Encriptación de extremo a extremo
+          Datos cifrados en tránsito y protegidos con privacidad por diseño
         </Text>
       </View>
 

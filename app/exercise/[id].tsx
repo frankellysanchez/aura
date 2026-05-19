@@ -8,6 +8,7 @@ import { AuraOrb } from '@/src/components/AuraOrb';
 import { Button } from '@/src/components/Button';
 import { useTheme } from '@/src/theme/ThemeContext';
 import { fontFamily } from '@/src/theme/typography';
+import { useProfile } from '@/src/features/profile/useProfile';
 
 type Step = { n: string; t: string };
 type ExerciseContent = {
@@ -19,6 +20,8 @@ type ExerciseContent = {
   summary: string;
   steps: Step[];
   benefits: string[];
+  /** Plus-only. Free users see the detail page but the CTA routes to /paywall. */
+  plus?: boolean;
 };
 
 const EXERCISES: Record<string, ExerciseContent> = {
@@ -106,6 +109,96 @@ const EXERCISES: Record<string, ExerciseContent> = {
     ],
     benefits: ['Corta ataques de ansiedad', 'Devuelve al presente', 'Calma el sistema nervioso', 'Fácil de usar en público'],
   },
+  // Free — nuevos
+  'safe-place': {
+    title: 'Lugar seguro',
+    category: 'Visualización · Calma',
+    minutes: 10,
+    level: 'Fácil',
+    summary:
+      'Construye en tu mente un lugar donde te sientes a salvo y vuelve a él cada vez que necesites refugio interno.',
+    steps: [
+      { n: '01', t: 'Cierra los ojos y respira lento tres veces' },
+      { n: '02', t: 'Imagina un lugar — real o inventado — donde estás en paz' },
+      { n: '03', t: 'Nota qué ves, oyes, hueles y sientes en ese lugar' },
+    ],
+    benefits: ['Reduce la ansiedad aguda', 'Crea un recurso interno', 'Funciona en cualquier momento', 'Refuerza la autorregulación'],
+  },
+  'rain-emotions': {
+    title: 'RAIN — emociones difíciles',
+    category: 'CBT · Aceptación',
+    minutes: 10,
+    level: 'Intermedio',
+    summary:
+      'Una secuencia de cuatro pasos (Reconocer, Aceptar, Investigar, Nutrir) para sostener una emoción intensa sin pelearte con ella.',
+    steps: [
+      { n: '01', t: 'Reconoce qué estás sintiendo, sin nombrarlo apresuradamente' },
+      { n: '02', t: 'Acéptalo: deja que esté, sin pelear ni huir' },
+      { n: '03', t: 'Investiga con curiosidad y nútrete con compasión' },
+    ],
+    benefits: ['Disuelve la lucha interna', 'Profundiza el autoconocimiento', 'Reduce reactividad', 'Cultiva autocompasión'],
+  },
+  // Plus exclusivos
+  coherence: {
+    title: 'Coherencia cardíaca',
+    category: 'Respiración · Avanzada',
+    minutes: 15,
+    level: 'Intermedio',
+    summary:
+      'Respiración rítmica de 5 segundos por fase para sincronizar el ritmo cardíaco y activar el nervio vago. Ideal para alta tensión sostenida.',
+    steps: [
+      { n: '01', t: 'Inhala suave por la nariz durante 5 segundos' },
+      { n: '02', t: 'Exhala lento por la boca durante 5 segundos' },
+      { n: '03', t: 'Repite sin pausa durante 5 a 15 minutos' },
+    ],
+    benefits: ['Equilibra el sistema nervioso', 'Baja la presión arterial', 'Mejora variabilidad cardíaca', 'Calma profunda sostenida'],
+    plus: true,
+  },
+  'self-compassion': {
+    title: 'Compasión hacia ti',
+    category: 'Meditación · Compasión',
+    minutes: 18,
+    level: 'Intermedio',
+    summary:
+      'Inspirada en el trabajo de Kristin Neff. Te ofreces a ti misma la misma ternura que le darías a alguien a quien quieres.',
+    steps: [
+      { n: '01', t: 'Reconoce un dolor presente, sin minimizarlo' },
+      { n: '02', t: 'Recuerda que sufrir es parte de ser humana' },
+      { n: '03', t: 'Háblate con la voz de tu amiga más cariñosa' },
+    ],
+    benefits: ['Reduce autocrítica', 'Mejora autoestima', 'Disuelve la vergüenza', 'Aumenta resiliencia'],
+    plus: true,
+  },
+  socratic: {
+    title: 'Diálogo socrático',
+    category: 'CBT · Avanzado',
+    minutes: 20,
+    level: 'Avanzado',
+    summary:
+      'Una secuencia de preguntas guiadas para examinar un pensamiento difícil capa por capa, hasta llegar a una versión más realista y útil.',
+    steps: [
+      { n: '01', t: 'Escribe el pensamiento exacto y la emoción que dispara' },
+      { n: '02', t: 'Examínalo con seis preguntas: evidencia, alternativas, sesgos' },
+      { n: '03', t: 'Construye una formulación nueva, más amplia y precisa' },
+    ],
+    benefits: ['Disuelve creencias rígidas', 'Profundiza el autoconocimiento', 'Herramienta para crisis', 'Aplicable a cualquier área'],
+    plus: true,
+  },
+  'best-self': {
+    title: 'Mejor versión de ti',
+    category: 'Visualización · Identidad',
+    minutes: 15,
+    level: 'Intermedio',
+    summary:
+      'Una visualización guiada para encontrar la versión de ti dentro de un año que ya superó esto que te pesa hoy. Pídele consejo.',
+    steps: [
+      { n: '01', t: 'Imagina a tu yo de dentro de un año, en paz' },
+      { n: '02', t: 'Pregúntale qué hiciste para llegar ahí' },
+      { n: '03', t: 'Escucha y agradece — luego anota lo que escuchaste' },
+    ],
+    benefits: ['Conecta con tu sabiduría interna', 'Aclara prioridades', 'Genera motivación auténtica', 'Funciona como brújula'],
+    plus: true,
+  },
 };
 
 const PHASE_SECONDS = 4 + 7 + 8; // one 4-7-8 breathing cycle lasts 19s
@@ -153,9 +246,14 @@ function startExercise(
       go({ pathname: '/exercise/grounding', params: { id } });
       return;
     case 'cbt-thoughts':
+    case 'rain-emotions':
+    case 'socratic':
       go({ pathname: '/exercise/cbt', params: { id } });
       return;
     case 'body-scan':
+    case 'safe-place':
+    case 'self-compassion':
+    case 'best-self':
       go({ pathname: '/exercise/body-scan', params: { id } });
       return;
     case 'gratitude':
@@ -171,6 +269,7 @@ function startExercise(
         },
       });
       return;
+    case 'coherence':
     case '4-7-8':
     default:
       go({
@@ -185,6 +284,9 @@ export default function ExerciseDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const exercise = EXERCISES[id ?? '4-7-8'] ?? EXERCISES['4-7-8'];
+  const { data: profile } = useProfile();
+  const isPlus = profile?.plan === 'plus' || profile?.plan === 'pro';
+  const locked = !!exercise.plus && !isPlus;
   const [favorited, setFavorited] = useState(false);
 
   const toggleFavorite = () => {
@@ -357,13 +459,17 @@ export default function ExerciseDetailScreen() {
         />
         <View style={{ paddingHorizontal: 20, paddingBottom: 30, backgroundColor: t.bg }}>
           <Button
-            onPress={() =>
+            onPress={() => {
+              if (locked) {
+                router.push('/paywall');
+                return;
+              }
               startExercise(id ?? '4-7-8', exercise.minutes, (href) =>
                 router.push(href)
-              )
-            }
+              );
+            }}
           >
-            Empezar ejercicio
+            {locked ? 'Desbloquear con Plus' : 'Empezar ejercicio'}
           </Button>
         </View>
       </View>

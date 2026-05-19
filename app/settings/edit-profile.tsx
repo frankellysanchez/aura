@@ -133,35 +133,7 @@ export default function EditProfileScreen() {
                 {initial}
               </Text>
             </LinearGradient>
-            <View
-              style={[
-                styles.avatarBadge,
-                { backgroundColor: t.text, borderColor: t.bg },
-              ]}
-            >
-              <Text style={{ color: t.bg, fontSize: 12 }}>📷</Text>
-            </View>
           </View>
-          <Pressable
-            style={{ marginTop: 14 }}
-            onPress={() =>
-              Alert.alert(
-                'Cambiar foto',
-                'Muy pronto podrás elegir una foto desde tu galería.',
-                [{ text: 'Ok' }]
-              )
-            }
-          >
-            <Text
-              style={{
-                fontFamily: fontFamily.sansMedium,
-                fontSize: 13,
-                color: t.primary,
-              }}
-            >
-              Cambiar foto
-            </Text>
-          </Pressable>
         </View>
 
         <Field label="Nombre" value={name} onChange={setName} placeholder="¿Cómo quieres que te llame?" />
@@ -288,17 +260,6 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -83,6 +83,27 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_usage_monthly: {
+        Row: {
+          endpoint: string
+          period_start: string
+          request_count: number
+          user_id: string
+        }
+        Insert: {
+          endpoint: string
+          period_start: string
+          request_count?: number
+          user_id: string
+        }
+        Update: {
+          endpoint?: string
+          period_start?: string
+          request_count?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       conversations: {
         Row: {
           created_at: string
@@ -107,6 +128,30 @@ export type Database = {
           title?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      consent_events: {
+        Row: {
+          accepted_at: string
+          id: string
+          source: string
+          user_id: string
+          version: string
+        }
+        Insert: {
+          accepted_at?: string
+          id?: string
+          source?: string
+          user_id: string
+          version: string
+        }
+        Update: {
+          accepted_at?: string
+          id?: string
+          source?: string
+          user_id?: string
+          version?: string
         }
         Relationships: []
       }
@@ -287,12 +332,15 @@ export type Database = {
         Row: {
           avatar_url: string | null
           bio: string | null
+          consent_accepted_at: string | null
+          consent_version: string | null
           created_at: string
           id: string
           name: string | null
           onboarding_completed: boolean
           onboarding_data: Json | null
           plan: string
+          plan_updated_at: string | null
           pronoun: string | null
           reminder_hour: number
           reminders_enabled: boolean
@@ -304,12 +352,15 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           bio?: string | null
+          consent_accepted_at?: string | null
+          consent_version?: string | null
           created_at?: string
           id: string
           name?: string | null
           onboarding_completed?: boolean
           onboarding_data?: Json | null
           plan?: string
+          plan_updated_at?: string | null
           pronoun?: string | null
           reminder_hour?: number
           reminders_enabled?: boolean
@@ -321,12 +372,15 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           bio?: string | null
+          consent_accepted_at?: string | null
+          consent_version?: string | null
           created_at?: string
           id?: string
           name?: string | null
           onboarding_completed?: boolean
           onboarding_data?: Json | null
           plan?: string
+          plan_updated_at?: string | null
           pronoun?: string | null
           reminder_hour?: number
           reminders_enabled?: boolean
@@ -337,12 +391,57 @@ export type Database = {
         }
         Relationships: []
       }
+      risk_events: {
+        Row: {
+          action_taken: string
+          conversation_id: string | null
+          created_at: string
+          detected_keywords: string[]
+          id: string
+          message_content: string
+          user_id: string
+        }
+        Insert: {
+          action_taken?: string
+          conversation_id?: string | null
+          created_at?: string
+          detected_keywords: string[]
+          id?: string
+          message_content: string
+          user_id: string
+        }
+        Update: {
+          action_taken?: string
+          conversation_id?: string | null
+          created_at?: string
+          detected_keywords?: string[]
+          id?: string
+          message_content?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "risk_events_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      miterapia_bump_usage_monthly: {
+        Args: {
+          p_endpoint: string
+          p_period_start: string
+          p_user_id: string
+        }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never
@@ -481,7 +580,13 @@ export const Constants = {
 // -----------------------------------------------------------------------
 
 export type Plan = 'free' | 'plus' | 'pro';
-export type Voice = 'warm' | 'direct' | 'gentle' | 'balanced';
+export type Voice =
+  | 'warm'
+  | 'direct'
+  | 'gentle'
+  | 'balanced'
+  | 'mentora'   // Plus only — coach firme y motivadora
+  | 'poetica';  // Plus only — contemplativa, casi poética
 export type MessageRole = 'user' | 'aura';
 export type GoalCadence = 'Diario' | 'Semanal' | 'Mensual';
 export type GoalTone = 'primary' | 'sage' | 'coral';

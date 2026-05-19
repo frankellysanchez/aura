@@ -84,7 +84,7 @@ export default function ProfileScreen() {
   const onHelpPress = () => {
     Alert.alert(
       'Ayuda y soporte',
-      'Escríbenos a soporte@miterapia.ai y te respondemos en 24 horas.',
+      'Escríbenos a soporte@miterapia.me y te respondemos en 24 horas.',
       [{ text: 'Entendido' }]
     );
   };

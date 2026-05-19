@@ -12,9 +12,12 @@ export type AmbientTrack = {
   emoji: string;
   /** `undefined` → track still disabled, user won't see it in the picker. */
   asset?: number;
+  /** Plus-only. Free users see the chip with a lock; tap routes to /paywall. */
+  plus?: boolean;
 };
 
 export const AMBIENT_TRACKS: AmbientTrack[] = [
+  // Free
   {
     slug: 'rain',
     label: 'Lluvia',
@@ -38,6 +41,28 @@ export const AMBIENT_TRACKS: AmbientTrack[] = [
     label: 'Noche',
     emoji: '🌙',
     // asset: require('../../assets/sounds/ambient/night.mp3'),
+  },
+  // Plus
+  {
+    slug: 'fireplace',
+    label: 'Chimenea',
+    emoji: '🔥',
+    // asset: require('../../assets/sounds/ambient/fireplace.mp3'),
+    plus: true,
+  },
+  {
+    slug: 'cafe',
+    label: 'Café',
+    emoji: '☕',
+    // asset: require('../../assets/sounds/ambient/cafe.mp3'),
+    plus: true,
+  },
+  {
+    slug: 'crickets',
+    label: 'Grillos',
+    emoji: '🦗',
+    // asset: require('../../assets/sounds/ambient/crickets.mp3'),
+    plus: true,
   },
 ];
 

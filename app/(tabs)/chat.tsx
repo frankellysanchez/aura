@@ -16,6 +16,7 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import { MotiView } from 'moti';
+import { useRouter } from 'expo-router';
 
 import { AuraOrb } from '@/src/components/AuraOrb';
 import { useTheme } from '@/src/theme/ThemeContext';
@@ -38,6 +39,7 @@ function formatTime(iso: string): string {
 
 export default function ChatScreen() {
   const { t, shadow } = useTheme();
+  const router = useRouter();
   const { data: activeConv } = useActiveConversation();
   const conversationId = activeConv?.id;
   const { data: remoteMessages = [] } = useMessages(conversationId);
@@ -128,15 +130,77 @@ export default function ChatScreen() {
     setInput('');
     setPendingUser(trimmed);
     try {
-      await sendMessage({ content: trimmed, conversationId });
+      const result = await sendMessage({ content: trimmed, conversationId });
+      // Crisis pre-screener fired server-side. Offer Crisis Mode without
+      // auto-navigating — the user keeps control in case of a false positive.
+      if (result.crisis) {
+        Alert.alert(
+          'Estoy contigo',
+          'Parece que estás pasando por algo muy difícil. En el Modo Crisis tienes líneas de ayuda disponibles 24 horas.',
+          [
+            { text: 'Seguir aquí', style: 'cancel' },
+            {
+              text: 'Abrir Modo Crisis',
+              style: 'default',
+              onPress: () => router.push('/crisis'),
+            },
+          ],
+          { cancelable: true }
+        );
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'aura_error';
+      if (message === 'consent_required') {
+        router.replace('/consent');
+        return;
+      }
+      if (message === 'quota_exceeded') {
+        // Free user hit the monthly cap. Surface the paywall directly —
+        // the only path forward is upgrade or wait for the reset.
+        Alert.alert(
+          'Alcanzaste tus mensajes del mes',
+          'Los usuarios Plus tienen más conversaciones mensuales con Aura. Actualiza para seguir hablando hoy.',
+          [
+            { text: 'Ahora no', style: 'cancel' },
+            {
+              text: 'Ver Plus',
+              style: 'default',
+              onPress: () => router.push('/paywall'),
+            },
+          ],
+          { cancelable: true }
+        );
+        return;
+      }
+      if (message === 'invalid_token' || message === 'missing_token') {
+        Alert.alert(
+          'Tu sesión expiró',
+          'Por seguridad, vuelve a iniciar sesión para seguir hablando con Aura.',
+          [
+            {
+              text: 'Iniciar sesión',
+              style: 'default',
+              onPress: () => router.replace('/signin'),
+            },
+          ],
+          { cancelable: false }
+        );
+        return;
+      }
       const friendly =
         message === 'rate_limited'
           ? 'Vas muy rápido. Dale un respiro a Aura y vuelve a intentar en un momento.'
           : message === 'aura_unavailable'
             ? 'Aura no responde en este momento. Intenta de nuevo.'
-            : 'No pudimos enviar el mensaje. Revisa tu conexión.';
+            : message === 'message_too_long'
+              ? 'Tu mensaje es muy largo. Intenta acortarlo.'
+              : message === 'empty_message'
+                ? 'Escribe algo antes de enviar.'
+                : message === 'server_misconfigured'
+                  ? 'Aura tiene un problema de configuración. El equipo ya fue notificado.'
+                  : message === 'conversation_failed'
+                    ? 'No pudimos guardar tu conversación. Intenta de nuevo.'
+                    : 'No pudimos enviar el mensaje. Revisa tu conexión.';
       Alert.alert('Aura', friendly);
     } finally {
       setPendingUser(null);
@@ -184,6 +248,19 @@ export default function ChatScreen() {
               disponible
             </Text>
           </View>
+          <Text
+            style={{
+              fontFamily: fontFamily.mono,
+              fontSize: 9,
+              letterSpacing: 0.8,
+              color: t.textSubtle,
+              marginTop: 3,
+              textTransform: 'uppercase',
+            }}
+            numberOfLines={1}
+          >
+            No reemplaza atención profesional
+          </Text>
         </View>
       </View>
 

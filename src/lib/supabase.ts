@@ -40,7 +40,10 @@ export const supabase: SupabaseClient<Database, 'miterapia'> = createClient<
       storage: Platform.OS === 'web' ? undefined : secureStorage,
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: false, // mobile has no URL fragments
+      // Web: supabase-js parses the #access_token=... fragment after a
+      // recovery / OAuth redirect and sets the session automatically.
+      // Mobile: the deep link arrives via expo-linking; we'd handle it manually.
+      detectSessionInUrl: Platform.OS === 'web',
     },
     db: {
       // All our tables live in this schema — keeps queries readable

@@ -32,7 +32,7 @@
         "appleTeamId": "REEMPLAZAR_CON_APPLE_TEAM_ID"
       },
       "android": {
-        "serviceAccountKeyPath": "./play-service-account.json",
+        "serviceAccountKeyPath": "../miterapia-secrets/play-service-account.json",
         "track": "internal"
       }
     }

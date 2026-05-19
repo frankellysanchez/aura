@@ -53,7 +53,7 @@ export default function TermsScreen() {
           Eres responsable de mantener la confidencialidad de tu contraseña.
           Eres responsable de todas las actividades realizadas bajo tu cuenta.
           Si detectas acceso no autorizado, contáctanos de inmediato en
-          soporte@miterapia.ai.
+          soporte@miterapia.me.
         </P>
 
         <H1 t={t}>Uso aceptable</H1>
@@ -116,7 +116,7 @@ export default function TermsScreen() {
 
         <H1 t={t}>Contacto</H1>
         <P t={t}>
-          Para cualquier pregunta, escríbenos a soporte@miterapia.ai.
+          Para cualquier pregunta, escríbenos a soporte@miterapia.me.
         </P>
       </ScrollView>
     </View>
